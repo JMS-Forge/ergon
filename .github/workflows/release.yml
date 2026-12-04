@@ -59,6 +59,8 @@ jobs:
           merge-multiple: true
       # Flat APT repository signed with the Ergon key; releases/latest/download/ always points at
       # the newest release, so `apt upgrade` picks up new versions on its own.
+      # apt-ftparchive is not preinstalled on ubuntu-latest (26.04).
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends apt-utils
       - name: APT repository index (flat), signed
         env:
           APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
