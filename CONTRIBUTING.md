@@ -15,14 +15,17 @@ the [Code of Conduct](CODE_OF_CONDUCT.md).
 ## Setup
 
 ```bash
-yarn install
-yarn start
-yarn lint
+npm ci
+npm run typecheck && npm test
+npm run build && npx playwright test   # e2e against the fake Graph
 ```
+
+Running against a real account needs a client ID: see [docs/register-app.md](docs/register-app.md).
+Tests never use a real account: they run against `e2e/fake-graph.ts`.
 
 ## Pull requests
 
 - One topic per pull request, with a short "what and why".
-- `yarn lint` clean; screenshots for UI changes.
+- `npm run typecheck`, `npm test` and the e2e clean; screenshots for UI changes, with a test account.
 - Update `CHANGELOG.md` for user-visible changes.
 - Commit messages in English, imperative mood.
