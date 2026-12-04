@@ -3,13 +3,14 @@ import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, Notific
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { runtimeConfig } from "../shared/config";
+import { AUTH_BASE, runtimeConfig } from "../shared/config";
 import { defaultSettings, type NewTask, type Settings, type TaskPatch } from "../shared/types";
 import type { SecretStore } from "./auth";
 import { Engine } from "./engine";
 
 if (process.env.ERGON_USER_DATA) app.setPath("userData", process.env.ERGON_USER_DATA);
-const TEST_MODE = !!process.env.ERGON_GRAPH_BASE;
+// Test mode only when the login endpoint is a loopback fake (runtimeConfig ignores anything else).
+const TEST_MODE = runtimeConfig(process.env).authBase !== AUTH_BASE;
 
 if (!app.requestSingleInstanceLock()) app.exit(0);
 

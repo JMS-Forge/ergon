@@ -1,6 +1,6 @@
 // A small stand-in for the Microsoft identity platform and the Graph To Do API, used by unit and
 // e2e tests so they never touch a real account. Only the subset Ergon uses is implemented.
-// Run alone: node e2e/fake-graph.ts [port]   (Node strips the types)
+// Run alone: node e2e/serve-fake-graph.mts [port]
 import { randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -252,8 +252,3 @@ export async function startFakeGraph(port = 0): Promise<FakeGraph> {
   };
 }
 
-// CLI: print the base URL and keep running.
-if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, "/"))) {
-  const fake = await startFakeGraph(Number(process.argv[2] ?? 0));
-  console.log(fake.url);
-}
