@@ -1,86 +1,73 @@
 {
   "name": "ergon",
   "productName": "Ergon",
-  "version": "0.1.0",
+  "version": "0.2.0",
+  "private": true,
   "description": "Open source Microsoft To Do desktop client for Linux and Windows",
   "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/JMS-Forge/ergon.git"
-  },
+  "main": "out/main/main.js",
   "author": {
     "name": "João Carlos Ottobboni",
     "url": "https://github.com/jcottobboni"
   },
-  "scripts": {
-    "postinstall": "electron-builder install-app-deps",
-    "icons": "electron-icon-maker --input=./static/Icon.png --output=./build/",
-    "lint": "xo && stylelint \"src/style/*.css\"",
-    "test": "npm run lint",
-    "start": "electron .",
-    "dist": "electron-builder --linux AppImage deb --publish never",
-    "dist:win": "electron-builder --win nsis --x64 --publish never"
+  "contributors": [
+    {
+      "name": "Klaus Sinani",
+      "url": "https://github.com/klaussinani"
+    },
+    {
+      "name": "David Morais",
+      "url": "https://github.com/davidsmorais"
+    }
+  ],
+  "homepage": "https://github.com/JMS-Forge/ergon",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/JMS-Forge/ergon.git"
   },
-  "dependencies": {
-    "auto-launch": "^5.0.6",
-    "conf": "^10.2.0",
-    "electron-context-menu": "^3.6.1",
-    "electron-debug": "^1.4.0",
-    "electron-dl": "^2.0.0",
-    "electron-store": "^8.1.0",
-    "lodash": "^4.17.23"
+  "bugs": "https://github.com/JMS-Forge/ergon/issues",
+  "scripts": {
+    "build:main": "node scripts/build-main.mjs",
+    "build:ui": "vite build",
+    "build": "npm run build:main && npm run build:ui",
+    "start": "npm run build && electron .",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "fake-graph": "node e2e/serve-fake-graph.mts",
+    "dist": "npm run build && electron-builder --linux AppImage deb --publish never",
+    "dist:win": "npm run build && electron-builder --win nsis --x64 --publish never"
   },
   "devDependencies": {
-    "electron": "^37.3.1",
-    "electron-builder": "^24.13.3",
-    "electron-icon-maker": "^0.0.5",
-    "stylelint": "^14.9.1",
-    "xo": "^0.53.1"
-  },
-  "xo": {
-    "envs": [
-      "browser",
-      "node"
-    ],
-    "rules": {
-      "n/prefer-global/process": 0,
-      "unicorn/prefer-module": 0,
-      "unicorn/no-for-loop": 0,
-      "unicorn/no-array-for-each": 0,
-      "import/extensions": 0,
-      "object-curly-spacing": 0,
-      "quote-props": 0,
-      "unicorn/prefer-query-selector": 0,
-      "quotes": [
-        "error",
-        "double"
-      ],
-      "unicorn/prefer-top-level-await": 0
-    },
-    "space": 2
-  },
-  "stylelint": {
-    "rules": {
-      "block-closing-brace-empty-line-before": "never",
-      "block-closing-brace-newline-after": "always",
-      "block-no-empty": true,
-      "block-opening-brace-space-before": "always",
-      "color-hex-case": "upper",
-      "color-hex-length": "long",
-      "color-no-invalid-hex": true,
-      "comment-no-empty": true,
-      "declaration-block-semicolon-space-before": "never",
-      "indentation": 2,
-      "max-empty-lines": 0,
-      "no-duplicate-selectors": true
-    }
+    "@fontsource-variable/inter": "^5.3.0",
+    "@playwright/test": "^1.65.2",
+    "@tanstack/react-virtual": "^3.14.32",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "lucide-react": "^1.87.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2",
+    "zustand": "^5.1.0"
   },
   "build": {
     "appId": "io.github.jms_forge.ergon",
+    "productName": "Ergon",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
     "files": [
-      "index.js",
-      "src/**/*",
-      "static/**/*",
+      "out/**/*",
+      "static/Icon.png",
+      "static/IconTray.png",
       "license.md",
       "NOTICE",
       "package.json"
@@ -94,14 +81,15 @@
           ]
         }
       ],
-      "icon": "icons/win/icon.ico"
+      "icon": "static/Icon.ico"
     },
     "linux": {
       "category": "Office",
-      "icon": "icons/png",
+      "icon": "static/Icon.png",
       "synopsis": "Open source Microsoft To Do desktop client for Linux and Windows",
       "description": "Ergon is an open source desktop client for Microsoft To Do, a fork of Kuro and Ao.",
       "maintainer": "João Carlos Ottobboni",
+      "executableName": "ergon",
       "target": [
         {
           "target": "AppImage",
@@ -117,25 +105,8 @@
         }
       ]
     },
-    "productName": "Ergon",
-    "directories": {
-      "output": "dist"
-    },
     "deb": {
       "packageName": "ergon"
     }
-  },
-  "private": true,
-  "homepage": "https://github.com/JMS-Forge/ergon",
-  "bugs": "https://github.com/JMS-Forge/ergon/issues",
-  "contributors": [
-    {
-      "name": "Klaus Sinani",
-      "url": "https://github.com/klaussinani"
-    },
-    {
-      "name": "David Morais",
-      "url": "https://github.com/davidsmorais"
-    }
-  ]
+  }
 }

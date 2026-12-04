@@ -9,20 +9,34 @@ permissions:
   contents: read
 
 jobs:
-  lint:
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: yarn
-      - run: yarn install --frozen-lockfile
-      - run: yarn lint
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      # The real Electron app against the fake Graph (e2e/fake-graph.ts): no Microsoft account involved.
+      - name: e2e
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends xvfb
+          xvfb-run -a npx playwright test
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-results
+          path: test-results
+          retention-days: 7
 
   # Packages build on both systems and the packaged app starts.
   package:
     name: package (${{ matrix.os }})
+    needs: test
     strategy:
       fail-fast: false
       matrix:
@@ -36,17 +50,16 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: yarn
-      - run: yarn install --frozen-lockfile
-      - run: yarn icons
+          cache: npm
+      - run: npm ci
       - if: runner.os == 'Linux'
-        run: yarn dist
+        run: npm run dist
       - if: runner.os == 'Windows'
-        run: yarn dist:win
+        run: npm run dist:win
       - name: The packaged app starts (Linux)
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get install -y --no-install-recommends xvfb >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends xvfb
           set +e
           timeout 20 xvfb-run -a dist/linux-unpacked/ergon --no-sandbox
           code=$?

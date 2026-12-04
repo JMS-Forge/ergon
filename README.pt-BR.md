@@ -5,26 +5,31 @@
 **Ergon** (grego *ἔργον*: obra, tarefa, a função própria de algo) é um cliente desktop de código
 aberto para o **Microsoft To Do**, para Linux e Windows. [Read in English](README.md).
 
-> **Estado:** inicial (v0.x, veja o [changelog](CHANGELOG.md)). O Ergon nasce como fork do
-> [Kuro](https://github.com/davidsmorais/kuro), que por sua vez veio do [Ao](https://github.com/klaussinani/ao):
-> hoje ele abre o To Do da web numa janela desktop, com temas, bandeja e atalhos globais.
-> Está sendo refeito como cliente nativo sobre a API Microsoft Graph (veja o roteiro).
+> **Estado:** inicial (v0.x, veja o [changelog](CHANGELOG.md)). Desde a 0.2 o Ergon é um cliente nativo
+> sobre a API Microsoft Graph; a 0.1 era um fork do [Kuro](https://github.com/davidsmorais/kuro) (que veio
+> do [Ao](https://github.com/klaussinani/ao)) que abria o To Do da web numa janela.
 
-## O que já faz
+## O que faz
 
-- Microsoft To Do em janela própria, com ícone na bandeja e início junto com o sistema
-- Temas: claro, escuro, preto, sépia, Dracula e modo noturno automático
-- Atalhos globais para mostrar a janela, buscar e criar tarefa
-- Linux (`.deb`, AppImage) e Windows (instalador)
+| Área | O quê |
+|---|---|
+| Login | Sua conta Microsoft (pessoal, de trabalho ou de escola) no navegador do sistema, OAuth com PKCE; o refresh token fica no chaveiro do sistema |
+| Sincronização | Consultas delta do Microsoft Graph: o que muda no celular ou na web aparece em segundos com o Ergon aberto |
+| Offline | Tudo fica em cache local; o que você muda sem rede entra numa fila e sobe quando a conexão volta |
+| Tarefas | Listas, etapas, importância, prazo, lembrete, repetição, anotação, mover entre listas, busca |
+| Listas inteligentes | Meu Dia, Importante, Planejado (atrasadas, hoje, amanhã, esta semana, depois) e Todas |
+| Captura rápida | Um atalho global abre uma caixinha em qualquer lugar: `pagar luz amanhã 9h ! #casa` define data, lembrete, estrela e lista. Português e inglês |
+| Desktop | Bandeja, iniciar com o sistema, notificação de lembrete, atalhos de teclado, temas claro e escuro, interface em português e inglês |
+
+O "Meu Dia" fica no seu computador: o Microsoft Graph não expõe esse dado para outros apps.
 
 ## Roteiro
 
 | Fase | O quê |
 |---|---|
-| 1. Cliente nativo | Interface própria sobre a API To Do do Microsoft Graph: listas, tarefas, etapas, prazos, lembretes, recorrência, Meu Dia. Login OAuth (PKCE), tokens no chaveiro do sistema. Cache offline e sincronização |
 | 2. Copilot (opcional) | Claude, qualquer API compatível com OpenAI ou Ollama local: quebrar tarefa em etapas, planejar o dia, transformar anotações ou e-mails em tarefas. Toda mudança aparece antes de ser gravada |
-| 3. Servidor MCP | `ergon mcp` deixa agentes como o Claude Code lerem e criarem tarefas pelo Ergon, gravando só onde você permitir |
-| 4. Integrações | Calendário, issues do GitHub/Azure DevOps, captura rápida de qualquer lugar |
+| 3. Servidor MCP | `ergon --mcp` deixa agentes como o Claude Code lerem e criarem tarefas pelo Ergon, gravando só onde você permitir |
+| 4. Integrações | Calendário, issues do GitHub/Azure DevOps, várias contas |
 
 Princípios: nada vai para um provedor de IA sem você ligar; sem telemetria; seus dados vão só para a
 Microsoft (sua conta do To Do) e para os provedores que você escolher.

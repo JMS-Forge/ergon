@@ -4,8 +4,8 @@
 
 ## How it was tested
 
-- [ ] `yarn lint`
-- [ ] Ran the app (`yarn start`); screenshots for UI changes, with a test account
+- [ ] `npm run typecheck`, `npm test` and `npx playwright test` (fake Graph)
+- [ ] Ran the app (`npm start`); screenshots for UI changes, with a test account
 
 ## Checklist
 

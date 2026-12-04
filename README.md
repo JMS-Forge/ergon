@@ -10,26 +10,31 @@
 **Ergon** (Greek *ἔργον*: work, deed, the task proper to something) is an open source desktop client
 for **Microsoft To Do** on Linux and Windows. [Leia em português](README.pt-BR.md).
 
-> **Status:** early (v0.x, see the [changelog](CHANGELOG.md)). Ergon starts as a fork of
-> [Kuro](https://github.com/davidsmorais/kuro), which itself forked [Ao](https://github.com/klaussinani/ao):
-> today it wraps the To Do web app in a desktop window with themes, tray and global shortcuts.
-> It is being rebuilt as a native client on the Microsoft Graph API (see the roadmap).
+> **Status:** early (v0.x, see the [changelog](CHANGELOG.md)). Since 0.2 Ergon is a native client
+> on the Microsoft Graph API; 0.1 was a fork of [Kuro](https://github.com/davidsmorais/kuro) (itself a
+> fork of [Ao](https://github.com/klaussinani/ao)) that wrapped the To Do web app.
 
-## Features today
+## Features
 
-- Microsoft To Do in its own window, with tray icon and launch at login
-- Themes: light, dark, black, sepia, Dracula and auto night mode
-- Global shortcuts to show the window, search and create a task
-- Linux (`.deb`, AppImage) and Windows (installer)
+| Area | What you get |
+|---|---|
+| Sign-in | Your Microsoft account (personal, work or school) in the system browser, OAuth with PKCE; the refresh token stays in the OS keychain |
+| Sync | Microsoft Graph delta queries: changes from your phone or the web show up within seconds while Ergon is open |
+| Offline | Everything is cached locally; changes made offline are queued and sent when the network returns |
+| Tasks | Lists, steps, importance, due dates, reminders, repeat, notes, move between lists, search |
+| Smart lists | My Day, Important, Planned (grouped by overdue, today, tomorrow, this week, later) and All |
+| Quick capture | A global shortcut opens a small box anywhere: `pay the bill tomorrow 9am ! #home` sets the date, the reminder, the star and the list. Portuguese and English |
+| Desktop | Tray icon, start at login, native reminder notifications, keyboard shortcuts, light and dark themes, Portuguese and English UI |
+
+"My Day" is kept on your computer: Microsoft Graph does not expose it to other apps.
 
 ## Roadmap
 
 | Phase | What |
 |---|---|
-| 1. Native client | Own interface on the Microsoft Graph To Do API: lists, tasks, steps, due dates, reminders, recurrence, My Day. Sign-in with OAuth (PKCE), tokens in the OS keychain. Offline cache and sync |
 | 2. Copilot (opt-in) | Claude, any OpenAI-compatible API or local Ollama: break a task into steps, plan the day, turn notes or e-mails into tasks. Every change is shown before it is saved |
-| 3. MCP server | `ergon mcp` lets agents such as Claude Code read and create tasks through Ergon, with writes only where you allow them |
-| 4. Integrations | Calendar, GitHub/Azure DevOps issues, quick capture from anywhere |
+| 3. MCP server | `ergon --mcp` lets agents such as Claude Code read and create tasks through Ergon, with writes only where you allow them |
+| 4. Integrations | Calendar, GitHub/Azure DevOps issues, multiple accounts |
 
 Principles: nothing is sent to an AI provider unless you turn it on; no telemetry; your data goes
 only to Microsoft (your To Do account) and to the providers you choose.
@@ -54,16 +59,31 @@ New versions arrive with `sudo apt upgrade`. The repository is signed with the k
 
 Download `Ergon-<version>.AppImage` or `Ergon Setup <version>.exe` from the [latest release](https://github.com/JMS-Forge/ergon/releases/latest).
 
+## Shortcuts
+
+| Keys | Action |
+|---|---|
+| `Ctrl+Alt+Space` (global) | Quick capture |
+| `Ctrl+Alt+E` (global) | Show or hide Ergon |
+| `Ctrl+N` / `Ctrl+F` | New task / search |
+| `Ctrl+D` / `Ctrl+I` / `Ctrl+T` | Complete / important / My Day on the selected task |
+| `↑` `↓` / `Esc` | Move the selection / close the details |
+| `Ctrl+R` / `Ctrl+,` | Sync now / settings |
+
 ## Development
 
 ```bash
-yarn install
-yarn start        # run the app
-yarn lint         # xo + stylelint
-yarn icons        # build/icons from static/Icon.png
-yarn dist         # Linux AppImage + deb in dist/
+npm ci
+npm start              # build and run (needs a client ID, see docs/register-app.md)
+npm run typecheck
+npm test               # unit tests (vitest), including the sync engine against a fake Graph
+npm run build && npx playwright test   # e2e: the real app against the fake Graph
+npm run dist           # Linux AppImage + deb in dist/
 ```
 
+Layout: `src/main` (Electron main process: sign-in, Graph client, cache, delta sync, offline
+outbox), `src/preload` (the IPC bridge), `src/renderer` (React UI), `src/shared` (types, dates,
+quick-capture parser), `e2e/fake-graph.ts` (a stand-in for Microsoft Graph used by every test).
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Credits
