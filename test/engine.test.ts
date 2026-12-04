@@ -1,3 +1,4 @@
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { startFakeGraph, type FakeGraph } from "../e2e/fake-graph";
 import type { SecretStore } from "../src/main/auth";
@@ -252,7 +253,9 @@ describe("auth helpers and config", () => {
   it("keeps the account folder inside the data folder whatever the id", () => {
     const e = new Engine({ cfg: runtimeConfig({}), dataDir: "/data", secrets: memorySecrets(), openBrowser: async () => {}, timeZone: "UTC", emit: () => {} });
     const dir = (e as unknown as { accountDir(id: string): string }).accountDir("..");
-    expect(dir).toMatch(/^\/data\/accounts\/[0-9a-f]{32}$/);
+    const { dirname, join, basename } = path;
+    expect(dirname(dir)).toBe(join("/data", "accounts"));
+    expect(basename(dir)).toMatch(/^[0-9a-f]{32}$/);
   });
 });
 
