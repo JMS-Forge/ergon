@@ -51,32 +51,34 @@ function saveSettings(): void {
 
 // ---------- secrets (OS keychain through safeStorage)
 
-function keychainSecrets(): SecretStore {
+async function keychainSecrets(): Promise<SecretStore> {
   const file = join(app.getPath("userData"), "auth.bin");
-  const usable = () =>
-    safeStorage.isEncryptionAvailable() && (process.platform !== "linux" || safeStorage.getSelectedStorageBackend() !== "basic_text");
+  // On Linux "basic_text" means no keyring is running: Chromium would "encrypt" with a fixed key.
+  const usable =
+    (await safeStorage.isAsyncEncryptionAvailable()) && (process.platform !== "linux" || safeStorage.getSelectedStorageBackend() !== "basic_text");
   let memory: string | null = null;
-  return {
-    get protected() {
-      return usable();
-    },
+  const store: SecretStore = {
+    protected: usable,
     async load() {
-      if (!usable()) return memory;
+      if (!usable) return memory;
       if (!existsSync(file)) return null;
-      return safeStorage.decryptString(readFileSync(file));
+      const { result, shouldReEncrypt } = await safeStorage.decryptStringAsync(readFileSync(file));
+      if (shouldReEncrypt) await store.save(result);
+      return result;
     },
     async save(value) {
-      if (!usable()) {
+      if (!usable) {
         memory = value; // no keychain: never write the token in clear text
         return;
       }
-      writeFileSync(file, safeStorage.encryptString(value), { mode: 0o600 });
+      writeFileSync(file, await safeStorage.encryptStringAsync(value), { mode: 0o600 });
     },
     async clear() {
       memory = null;
       rmSync(file, { force: true });
     },
   };
+  return store;
 }
 
 /** In tests the "browser" is a plain request that follows the fake login redirect. */
@@ -92,11 +94,11 @@ async function openBrowser(url: string): Promise<void> {
 
 let engine!: Engine;
 
-function createEngine(): Engine {
+async function createEngine(): Promise<Engine> {
   return new Engine({
     cfg: runtimeConfig(DEV_ENV),
     dataDir: app.getPath("userData"),
-    secrets: keychainSecrets(),
+    secrets: await keychainSecrets(),
     openBrowser,
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
     emit: (what) => {
@@ -384,7 +386,7 @@ void app.whenReady().then(async () => {
   session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === "notifications");
   session.defaultSession.setDevicePermissionHandler(() => false);
 
-  engine = createEngine();
+  engine = await createEngine();
   registerIpc();
   mainWindow = createMainWindow();
   if (!TEST_MODE) setupTray();
