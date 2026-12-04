@@ -39,7 +39,7 @@ export class Graph {
     if (/^https?:\/\//i.test(pathOrLink)) {
       const base = new URL(this.deps.base);
       const link = new URL(pathOrLink);
-      if (link.origin !== base.origin || !link.pathname.startsWith(base.pathname)) {
+      if (link.origin !== base.origin || !`${link.pathname}/`.startsWith(`${base.pathname.replace(/\/$/, "")}/`)) {
         throw new GraphError(`Refusing link outside Graph: ${link.origin}`, 0, "bad_link");
       }
       return link.toString();
@@ -75,6 +75,7 @@ export class Graph {
             ...(body === undefined ? {} : { "Content-Type": "application/json" }),
           },
           body: body === undefined ? undefined : JSON.stringify(body),
+          redirect: "error",
           signal: AbortSignal.timeout(TIMEOUT_MS),
         });
       } catch (err) {

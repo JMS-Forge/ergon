@@ -1,5 +1,6 @@
 // Ties sign-in, the local store, the outbox and sync together. No Electron imports, so it runs in
 // tests with a fake Graph.
+import { createHash } from "node:crypto";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import type { RuntimeConfig } from "../shared/config";
@@ -182,7 +183,8 @@ export class Engine {
   }
 
   private accountDir(id: string): string {
-    return join(this.deps.dataDir!, "accounts", id.replace(/[^A-Za-z0-9._-]/g, "_"));
+    // Hashed: the id comes from the ID token and must never shape a path (".." would escape).
+    return join(this.deps.dataDir!, "accounts", createHash("sha256").update(id).digest("hex").slice(0, 32));
   }
 
   private makeOutbox(): Outbox {

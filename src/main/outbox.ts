@@ -252,7 +252,12 @@ export class Outbox {
         return;
       }
       case "updateStep":
-        await ignore404(graph.patch(`${taskPath(op.listId, op.taskId)}/checklistItems/${enc(op.stepId)}`, op.patch));
+        await ignore404(
+          graph.patch(`${taskPath(op.listId, op.taskId)}/checklistItems/${enc(op.stepId)}`, {
+            ...(op.patch.displayName !== undefined && { displayName: op.patch.displayName }),
+            ...(op.patch.isChecked !== undefined && { isChecked: op.patch.isChecked }),
+          }),
+        );
         return;
       case "deleteStep":
         return ignore404(graph.delete(`${taskPath(op.listId, op.taskId)}/checklistItems/${enc(op.stepId)}`));

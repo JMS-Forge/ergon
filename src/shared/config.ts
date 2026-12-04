@@ -15,7 +15,7 @@ export interface RuntimeConfig {
   graphBase: string;
 }
 
-/** Test endpoints are honored only for loopback hosts, so a stray variable cannot send tokens away. */
+/** Test endpoints are honored only for loopback hosts, and the shell passes them only in unpackaged runs. */
 export function runtimeConfig(env: Record<string, string | undefined>): RuntimeConfig {
   const loopback = (url: string | undefined) => {
     if (!url) return undefined;
@@ -26,9 +26,12 @@ export function runtimeConfig(env: Record<string, string | undefined>): RuntimeC
       return undefined;
     }
   };
+  // Both test endpoints or none: a mix would send Microsoft tokens to a local listener or vice versa.
+  const auth = loopback(env.ERGON_AUTH_BASE);
+  const graph = loopback(env.ERGON_GRAPH_BASE);
   return {
     clientId: (env.ERGON_CLIENT_ID ?? DEFAULT_CLIENT_ID).trim(),
-    authBase: loopback(env.ERGON_AUTH_BASE) ?? AUTH_BASE,
-    graphBase: loopback(env.ERGON_GRAPH_BASE) ?? GRAPH_BASE,
+    authBase: auth && graph ? auth : AUTH_BASE,
+    graphBase: auth && graph ? graph : GRAPH_BASE,
   };
 }

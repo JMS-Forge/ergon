@@ -3,19 +3,25 @@ import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, Notific
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { AUTH_BASE, runtimeConfig } from "../shared/config";
 import { defaultSettings, type NewTask, type Settings, type TaskPatch } from "../shared/types";
 import type { SecretStore } from "./auth";
 import { Engine } from "./engine";
 
-if (process.env.ERGON_USER_DATA) app.setPath("userData", process.env.ERGON_USER_DATA);
-// Test mode only when the login endpoint is a loopback fake (runtimeConfig ignores anything else).
-const TEST_MODE = runtimeConfig(process.env).authBase !== AUTH_BASE;
+// Development and test overrides (fake Graph, separate data folder) only in unpackaged runs: an
+// installed Ergon ignores them, so nothing in the environment can point it at another endpoint.
+const DEV_ENV = app.isPackaged
+  ? { ERGON_CLIENT_ID: process.env.ERGON_CLIENT_ID }
+  : { ERGON_CLIENT_ID: process.env.ERGON_CLIENT_ID, ERGON_AUTH_BASE: process.env.ERGON_AUTH_BASE, ERGON_GRAPH_BASE: process.env.ERGON_GRAPH_BASE };
+if (!app.isPackaged && process.env.ERGON_USER_DATA) app.setPath("userData", process.env.ERGON_USER_DATA);
+const TEST_MODE = runtimeConfig(DEV_ENV).authBase !== AUTH_BASE;
 
 if (!app.requestSingleInstanceLock()) app.exit(0);
 
 const root = join(__dirname, "..", "..");
 const rendererIndex = join(root, "out", "renderer", "index.html");
+const rendererUrl = pathToFileURL(rendererIndex).href;
 const preload = join(root, "out", "preload", "preload.js");
 const iconPath = join(root, "static", "Icon.png");
 const trayIconPath = join(root, "static", "IconTray.png");
@@ -88,7 +94,7 @@ let engine!: Engine;
 
 function createEngine(): Engine {
   return new Engine({
-    cfg: runtimeConfig(process.env),
+    cfg: runtimeConfig(DEV_ENV),
     dataDir: app.getPath("userData"),
     secrets: keychainSecrets(),
     openBrowser,
@@ -112,8 +118,12 @@ function secureWebPreferences(): Electron.WebPreferences {
 
 function lockDown(win: BrowserWindow): void {
   win.webContents.on("will-navigate", (e) => e.preventDefault());
+  win.webContents.on("will-frame-navigate", (e) => {
+    if (!e.isMainFrame || e.url.split("#")[0] !== rendererUrl) e.preventDefault();
+  });
+  win.webContents.on("will-redirect", (e) => e.preventDefault());
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
+    if (/^https:\/\//i.test(url)) void shell.openExternal(url);
     return { action: "deny" };
   });
 }
@@ -222,14 +232,26 @@ function applyLoginItem(): void {
   if (process.platform === "linux") {
     const dir = join(homedir(), ".config", "autostart");
     const file = join(dir, "ergon.desktop");
-    if (settings.launchAtLogin) {
+    const exec = linuxExecPath();
+    if (settings.launchAtLogin && exec) {
       mkdirSync(dir, { recursive: true });
-      const exec = process.env.APPIMAGE ?? process.execPath;
-      writeFileSync(file, `[Desktop Entry]\nType=Application\nName=Ergon\nExec="${exec}" --hidden\nX-GNOME-Autostart-enabled=true\n`);
+      writeFileSync(file, `[Desktop Entry]\nType=Application\nName=Ergon\nExec=${desktopQuote(exec)} --hidden\nX-GNOME-Autostart-enabled=true\n`, { mode: 0o644 });
     } else rmSync(file, { force: true });
-  } else {
+  } else if (app.isPackaged) {
     app.setLoginItemSettings({ openAtLogin: settings.launchAtLogin, args: ["--hidden"] });
   }
+}
+
+/** The installed binary (or the AppImage file). Unpackaged runs have no stable path: no autostart. */
+function linuxExecPath(): string | null {
+  if (!app.isPackaged) return null;
+  const candidate = process.env.APPIMAGE && existsSync(process.env.APPIMAGE) ? process.env.APPIMAGE : process.execPath;
+  return /[\x00-\x1f\x7f]/.test(candidate) ? null : candidate;
+}
+
+/** Desktop Entry spec quoting: escape " ` $ \ inside quotes, and % as %%. */
+function desktopQuote(path: string): string {
+  return `"${path.replace(/[\\"`$]/g, (c) => `\\${c}`).replace(/%/g, "%%")}"`;
 }
 
 // ---------- reminders (while Ergon runs; the To Do apps notify on their own too)
@@ -243,7 +265,9 @@ function checkReminders(): void {
     const key = `${t.id}@${t.reminderDateTime.dateTime}`;
     if (at <= now && now - at < 10 * 60_000 && !notified.has(key)) {
       notified.add(key);
-      const n = new Notification({ title: "Ergon", body: t.title, icon: iconPath });
+      // Task titles can come from anywhere; some Linux notification servers read markup in the body.
+      const body = t.title.replace(/[<>&]/g, "").slice(0, 120);
+      const n = new Notification({ title: "Ergon", body, icon: iconPath });
       n.on("click", showMain);
       n.show();
     }
@@ -265,7 +289,7 @@ function registerIpc(): void {
   const handle = (channel: string, fn: (...args: unknown[]) => unknown) =>
     ipcMain.handle(channel, (event, ...args) => {
       // Only our own pages may call in.
-      if (!event.senderFrame?.url.startsWith("file://")) throw new Error("forbidden");
+      if (event.senderFrame?.url.split("#")[0] !== rendererUrl) throw new Error("forbidden");
       return fn(...args);
     });
   const mutate = <T>(fn: () => T): T => {
@@ -344,10 +368,21 @@ void app.whenReady().then(async () => {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       { role: "editMenu" },
-      { label: "View", submenu: [{ role: "reload" }, { role: "toggleDevTools" }, { role: "resetZoom" }, { role: "zoomIn" }, { role: "zoomOut" }, { role: "togglefullscreen" }] },
+      {
+        label: "View",
+        submenu: [
+          ...(app.isPackaged ? [] : [{ role: "reload" as const }, { role: "toggleDevTools" as const }]),
+          { role: "resetZoom" },
+          { role: "zoomIn" },
+          { role: "zoomOut" },
+          { role: "togglefullscreen" },
+        ],
+      },
     ]),
   );
   session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === "notifications"));
+  session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === "notifications");
+  session.defaultSession.setDevicePermissionHandler(() => false);
 
   engine = createEngine();
   registerIpc();

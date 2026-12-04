@@ -111,11 +111,15 @@ export class Auth {
       scope: SCOPES.join(" "),
     });
     const res = await this.tokenRequest(body);
-    if (!res.id_token) throw new AuthError("No ID token in the response", "bad_response");
-    this.account = accountFromIdToken(res.id_token);
+    if (!res.id_token || !res.refresh_token) throw new AuthError("Incomplete token response", "bad_response");
+    const account = accountFromIdToken(res.id_token);
+    if (!account.id) throw new AuthError("No account id in the ID token", "bad_id_token");
+    // A new sign-in never reuses the previous account's refresh token.
+    this.tokens = null;
+    this.account = account;
     await this.keep(res);
     this.onChange();
-    return this.account;
+    return account;
   }
 
   async signOut(): Promise<void> {
@@ -174,9 +178,11 @@ export class Auth {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body,
+      redirect: "error",
+      signal: AbortSignal.timeout(30_000),
     });
     const json = (await res.json().catch(() => ({}))) as TokenResponse & { error?: string; error_description?: string };
-    if (!res.ok || json.error) {
+    if (!res.ok || json.error || typeof json.access_token !== "string") {
       throw new AuthError(cleanDescription(json.error_description) || `Token request failed (${res.status})`, json.error ?? "token_error");
     }
     return json;

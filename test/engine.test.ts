@@ -238,10 +238,21 @@ describe("auth helpers and config", () => {
     expect(accountFromIdToken(`h.${payload}.s`)).toEqual({ id: "o", name: "N", username: "u@x" });
   });
 
-  it("only accepts test endpoints on loopback", () => {
-    const cfg = runtimeConfig({ ERGON_GRAPH_BASE: "https://evil.example/v1.0", ERGON_AUTH_BASE: "http://127.0.0.1:9/oauth2/v2.0" });
-    expect(cfg.graphBase).toBe("https://graph.microsoft.com/v1.0");
-    expect(cfg.authBase).toBe("http://127.0.0.1:9/oauth2/v2.0");
+  it("only accepts test endpoints on loopback, and only both together", () => {
+    const mixed = runtimeConfig({ ERGON_GRAPH_BASE: "https://evil.example/v1.0", ERGON_AUTH_BASE: "http://127.0.0.1:9/oauth2/v2.0" });
+    expect(mixed.graphBase).toBe("https://graph.microsoft.com/v1.0");
+    expect(mixed.authBase).toBe("https://login.microsoftonline.com/common/oauth2/v2.0");
+    const fake = runtimeConfig({ ERGON_GRAPH_BASE: "http://127.0.0.1:9/v1.0", ERGON_AUTH_BASE: "http://localhost:9/oauth2/v2.0/" });
+    expect(fake).toMatchObject({ graphBase: "http://127.0.0.1:9/v1.0", authBase: "http://localhost:9/oauth2/v2.0" });
+    expect(runtimeConfig({ ERGON_GRAPH_BASE: "http://localhost.evil.example/v1.0", ERGON_AUTH_BASE: "http://localhost@evil.example/x" }).graphBase).toBe(
+      "https://graph.microsoft.com/v1.0",
+    );
+  });
+
+  it("keeps the account folder inside the data folder whatever the id", () => {
+    const e = new Engine({ cfg: runtimeConfig({}), dataDir: "/data", secrets: memorySecrets(), openBrowser: async () => {}, timeZone: "UTC", emit: () => {} });
+    const dir = (e as unknown as { accountDir(id: string): string }).accountDir("..");
+    expect(dir).toMatch(/^\/data\/accounts\/[0-9a-f]{32}$/);
   });
 });
 
