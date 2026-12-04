@@ -23,19 +23,19 @@
   },
   "dependencies": {
     "auto-launch": "^5.0.6",
-    "conf": "^10.2.0",
-    "electron-context-menu": "^3.6.1",
-    "electron-debug": "^1.4.0",
-    "electron-dl": "^2.0.0",
-    "electron-store": "^8.1.0",
-    "lodash": "^4.17.23"
+    "conf": "^16.0.0",
+    "electron-context-menu": "^5.1.0",
+    "electron-debug": "^5.0.0",
+    "electron-dl": "^5.0.0",
+    "electron-store": "^12.0.0",
+    "lodash": "^4.18.1"
   },
   "devDependencies": {
-    "electron": "^37.3.1",
-    "electron-builder": "^24.13.3",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
     "electron-icon-maker": "^0.0.5",
-    "stylelint": "^14.9.1",
-    "xo": "^0.53.1"
+    "stylelint": "^18.1.0",
+    "xo": "^5.0.1"
   },
   "xo": {
     "envs": [
