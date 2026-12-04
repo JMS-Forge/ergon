@@ -5,6 +5,8 @@ versions may change behavior.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-04
+
 Ergon becomes a native Microsoft To Do client.
 
 - Sign in with your Microsoft account in the system browser (OAuth with PKCE); the refresh token is
@@ -18,6 +20,8 @@ Ergon becomes a native Microsoft To Do client.
 - Native reminder notifications while Ergon runs, tray icon, start at login.
 - Tests: unit tests for the sync engine and the parser, end-to-end tests that drive the real app
   against a fake Microsoft Graph. No real account is used in CI.
+- The Microsoft client ID can be typed on the sign-in screen or in Settings (saved only on this
+  computer), for people who use their own app registration.
 - Removed the to-do.live.com wrapper and its themes.
 
 ## [0.1.0] - 2026-12-04

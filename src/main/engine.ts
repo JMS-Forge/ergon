@@ -90,6 +90,15 @@ export class Engine {
     return this.authState();
   }
 
+  /** Switches the app registration. Tokens are bound to it, so a signed-in session ends. */
+  async setClientId(clientId: string): Promise<void> {
+    if (clientId === this.deps.cfg.clientId) return;
+    if (this.auth.currentAccount) await this.signOut();
+    this.deps.cfg.clientId = clientId;
+    this.authError = null;
+    this.deps.emit("auth");
+  }
+
   snapshot(): Snapshot {
     const d = this.store.data;
     const lists = d.listOrder.map((id) => d.lists[id]).filter((l) => !!l);

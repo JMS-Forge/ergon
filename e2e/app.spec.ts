@@ -10,16 +10,18 @@ let app: ElectronApplication;
 let page: Page;
 let userData: string;
 
-async function launch(): Promise<void> {
+async function launch(clientId: string | null = "e2e-client"): Promise<void> {
+  const env: Record<string, string> = {
+    ...(process.env as Record<string, string>),
+    ERGON_AUTH_BASE: fake.authBase,
+    ERGON_GRAPH_BASE: fake.graphBase,
+    ERGON_USER_DATA: userData,
+  };
+  if (clientId) env.ERGON_CLIENT_ID = clientId;
+  else delete env.ERGON_CLIENT_ID;
   app = await electron.launch({
     args: [".", "--no-sandbox", ...(process.env.ERGON_E2E_HEADLESS ? ["--ozone-platform=headless"] : [])],
-    env: {
-      ...process.env,
-      ERGON_CLIENT_ID: "e2e-client",
-      ERGON_AUTH_BASE: fake.authBase,
-      ERGON_GRAPH_BASE: fake.graphBase,
-      ERGON_USER_DATA: userData,
-    },
+    env,
   });
   page = await app.firstWindow();
   await page.waitForLoadState("domcontentloaded");
@@ -150,4 +152,17 @@ test("search and smart lists", async () => {
   await page.getByTestId("search").fill("contrato");
   await expect(row("Revisar contrato")).toBeVisible();
   await expect(row("Comprar café")).toHaveCount(0);
+});
+
+test("without a built-in client ID, the user types one and signs in", async () => {
+  await app.close();
+  await launch(null);
+  await expect(page.getByTestId("not-configured")).toBeVisible();
+  await page.getByTestId("client-id").fill("not-a-guid");
+  await page.getByTestId("save-client-id").click();
+  await expect(page.getByText("GUID", { exact: false })).toBeVisible();
+  await page.getByTestId("client-id").fill("12345678-1234-1234-1234-123456789abc");
+  await page.getByTestId("save-client-id").click();
+  await signIn();
+  await expect(page.getByTestId("view-title")).toHaveText("Tarefas");
 });

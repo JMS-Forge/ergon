@@ -27,7 +27,9 @@ own; any Azure account or Microsoft 365 tenant works, and the free tier is enoug
 7. Leave **Allow public client flows** off: it is only for device code and password flows, which
    Ergon does not use. Do not create a client secret.
 
-Then either set the ID in `src/shared/config.ts` (`DEFAULT_CLIENT_ID`) or run:
+Then paste it in Ergon: the sign-in screen asks for it when the build has none, and
+**Settings → Microsoft client ID** changes it later (it is saved only on your computer). For a
+build of your own, set it in `src/shared/config.ts` (`DEFAULT_CLIENT_ID`), or while developing run:
 
 ```bash
 ERGON_CLIENT_ID=<your-client-id> npm start

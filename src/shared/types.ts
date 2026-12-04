@@ -119,6 +119,8 @@ export interface Settings {
   showWindowShortcut: string;
   launchAtLogin: boolean;
   closeToTray: boolean;
+  /** Application (client) ID typed by the user; overrides the built-in one. */
+  clientId: string;
 }
 
 export const defaultSettings: Settings = {
@@ -128,6 +130,7 @@ export const defaultSettings: Settings = {
   showWindowShortcut: "CommandOrControl+Alt+E",
   launchAtLogin: false,
   closeToTray: true,
+  clientId: "",
 };
 
 export type AuthState =

@@ -203,3 +203,12 @@ em { font-style: normal; }
   .shell, .shell.with-detail { grid-template-columns: 220px 1fr; }
   .detail { position: fixed; right: 0; top: 0; bottom: 0; width: min(360px, 90vw); box-shadow: -8px 0 24px rgba(0, 0, 0, 0.25); z-index: 5; }
 }
+
+.client-id { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 10px; }
+.client-id input { width: 22rem; max-width: 100%; font-family: ui-monospace, monospace; font-size: 13px; }
+.client-id p { width: 100%; margin: 0; font-size: 12px; }
+.client-id-field { flex-direction: column; align-items: stretch; }
+.client-id-field span { white-space: normal; display: flex; flex-direction: column; color: var(--text); }
+.client-id-field small { color: var(--muted); }
+.client-id-field .client-id { justify-content: flex-start; margin-top: 4px; }
+.client-id-field .client-id input { flex: 1; width: auto; }

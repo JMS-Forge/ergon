@@ -17,7 +17,10 @@ export function Login() {
       <p className="lead">{t.signInTitle}</p>
       <p>{t.signInBody}</p>
       {notConfigured ? (
-        <p className="warn" data-testid="not-configured">{t.notConfigured}</p>
+        <>
+          <p className="warn" data-testid="not-configured">{t.notConfigured}</p>
+          <ClientIdInput />
+        </>
       ) : (
         <button className="primary" disabled={busy} onClick={() => void window.ergon.auth.signIn()} data-testid="sign-in">
           {busy ? t.signingIn : t.signIn}
@@ -25,6 +28,37 @@ export function Login() {
       )}
       {auth?.status === "error" && <p className="warn" data-testid="auth-error">{auth.message}</p>}
     </main>
+  );
+}
+
+const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function ClientIdInput({ initial = "" }: { initial?: string }) {
+  const { t } = useUi();
+  const [value, setValue] = useState(initial);
+  const [error, setError] = useState(false);
+  const save = () => {
+    const v = value.trim();
+    if (v && !GUID.test(v)) return setError(true);
+    setError(false);
+    void window.ergon.settings.set({ clientId: v });
+  };
+  return (
+    <div className="client-id">
+      <input
+        value={value}
+        placeholder="00000000-0000-0000-0000-000000000000"
+        spellCheck={false}
+        aria-label={t.clientId}
+        data-testid="client-id"
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => e.key === "Enter" && save()}
+      />
+      <button className="secondary" onClick={save} disabled={value.trim() === initial} data-testid="save-client-id">
+        {t.save}
+      </button>
+      {error && <p className="warn">{t.clientIdInvalid}</p>}
+    </div>
   );
 }
 
@@ -73,6 +107,13 @@ export function SettingsDialog() {
           <input type="checkbox" checked={settings.closeToTray} onChange={(e) => change({ closeToTray: e.target.checked })} />
           <span>{t.closeToTray}</span>
         </label>
+        <div className="field client-id-field">
+          <span>
+            {t.clientId}
+            <small>{t.clientIdHint}</small>
+          </span>
+          <ClientIdInput initial={settings.clientId} />
+        </div>
         {auth?.status === "signedIn" && (
           <div className="account">
             <div>

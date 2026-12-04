@@ -1,7 +1,7 @@
 {
   "name": "ergon",
   "productName": "Ergon",
-  "version": "0.2.0-dev",
+  "version": "0.2.0",
   "private": true,
   "description": "Open source Microsoft To Do desktop client for Linux and Windows",
   "license": "MIT",

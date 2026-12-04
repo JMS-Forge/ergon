@@ -35,3 +35,6 @@ export function runtimeConfig(env: Record<string, string | undefined>): RuntimeC
     graphBase: auth && graph ? graph : GRAPH_BASE,
   };
 }
+
+/** Entra application IDs are GUIDs. */
+export const isClientId = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v.trim());

@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { AUTH_BASE, runtimeConfig } from "../shared/config";
+import { AUTH_BASE, isClientId, runtimeConfig } from "../shared/config";
 import { defaultSettings, type NewTask, type Settings, type TaskPatch } from "../shared/types";
 import type { SecretStore } from "./auth";
 import { Engine } from "./engine";
@@ -95,8 +95,10 @@ async function openBrowser(url: string): Promise<void> {
 let engine!: Engine;
 
 async function createEngine(): Promise<Engine> {
+  // Precedence: ERGON_CLIENT_ID (development), then the ID typed in Ergon, then the built-in one.
+  const cfg = runtimeConfig({ ...DEV_ENV, ERGON_CLIENT_ID: DEV_ENV.ERGON_CLIENT_ID || settings.clientId || undefined });
   return new Engine({
-    cfg: runtimeConfig(DEV_ENV),
+    cfg,
     dataDir: app.getPath("userData"),
     secrets: await keychainSecrets(),
     openBrowser,
@@ -343,8 +345,14 @@ function registerIpc(): void {
   handle("steps:remove", (l, t, s) => mutate(() => engine.outbox.removeStep(str(l, "listId", 512), str(t, "taskId", 512), str(s, "stepId", 512))));
 
   handle("settings:get", () => settings);
-  handle("settings:set", (p) => {
+  handle("settings:set", async (p) => {
     const patch = obj<Partial<Settings>>(p, "settings");
+    if (typeof patch.clientId === "string") {
+      const id = patch.clientId.trim();
+      if (id && !isClientId(id)) throw new Error("invalid client ID");
+      patch.clientId = id;
+      if (!DEV_ENV.ERGON_CLIENT_ID) await engine.setClientId(id || runtimeConfig({}).clientId);
+    }
     const allowed = Object.keys(defaultSettings) as (keyof Settings)[];
     for (const k of allowed) if (k in patch && typeof patch[k] === typeof defaultSettings[k]) (settings as unknown as Record<string, unknown>)[k] = patch[k];
     saveSettings();
