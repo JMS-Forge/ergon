@@ -29,6 +29,24 @@ aberto para o **Microsoft To Do**, para Linux e Windows. [Read in English](READM
 Princípios: nada vai para um provedor de IA sem você ligar; sem telemetria; seus dados vão só para a
 Microsoft (sua conta do To Do) e para os provedores que você escolher.
 
+## Instalar
+
+### APT (Debian, Ubuntu e derivados), com atualização automática
+
+```bash
+curl -fsSL https://github.com/JMS-Forge/ergon/releases/latest/download/ergon-archive-keyring.gpg -o ergon.gpg
+gpg --show-keys --with-colons ergon.gpg | grep -q '^fpr:::::::::0DC1DCC935ABC46471C261F029CBFDA511C2A221:' \
+  && sudo install -m 644 ergon.gpg /usr/share/keyrings/ergon-archive-keyring.gpg && rm ergon.gpg
+echo "deb [signed-by=/usr/share/keyrings/ergon-archive-keyring.gpg] https://github.com/JMS-Forge/ergon/releases/latest/download/ ./" \
+  | sudo tee /etc/apt/sources.list.d/ergon.list
+sudo apt update && sudo apt install ergon
+```
+
+Versões novas chegam com `sudo apt upgrade`. O repositório é assinado com a chave
+`0DC1 DCC9 35AB C464 71C2  61F0 29CB FDA5 11C2 A221` (também em [`packaging/ergon-archive-keyring.asc`](packaging/ergon-archive-keyring.asc)).
+
+AppImage e instalador do Windows: na página do [último release](https://github.com/JMS-Forge/ergon/releases/latest).
+
 ## Créditos
 
 O Ergon se apoia no trabalho de **Klaus Sinani** ([Ao](https://github.com/klaussinani/ao)) e

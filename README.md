@@ -36,7 +36,23 @@ only to Microsoft (your To Do account) and to the providers you choose.
 
 ## Install
 
-Download the package for your system from the [releases](https://github.com/JMS-Forge/ergon/releases/latest) page.
+### APT (Debian, Ubuntu and derivatives), with automatic updates
+
+```bash
+curl -fsSL https://github.com/JMS-Forge/ergon/releases/latest/download/ergon-archive-keyring.gpg -o ergon.gpg
+gpg --show-keys --with-colons ergon.gpg | grep -q '^fpr:::::::::0DC1DCC935ABC46471C261F029CBFDA511C2A221:' \
+  && sudo install -m 644 ergon.gpg /usr/share/keyrings/ergon-archive-keyring.gpg && rm ergon.gpg
+echo "deb [signed-by=/usr/share/keyrings/ergon-archive-keyring.gpg] https://github.com/JMS-Forge/ergon/releases/latest/download/ ./" \
+  | sudo tee /etc/apt/sources.list.d/ergon.list
+sudo apt update && sudo apt install ergon
+```
+
+New versions arrive with `sudo apt upgrade`. The repository is signed with the key
+`0DC1 DCC9 35AB C464 71C2  61F0 29CB FDA5 11C2 A221` (also in [`packaging/ergon-archive-keyring.asc`](packaging/ergon-archive-keyring.asc)).
+
+### AppImage and Windows
+
+Download `Ergon-<version>.AppImage` or `Ergon Setup <version>.exe` from the [latest release](https://github.com/JMS-Forge/ergon/releases/latest).
 
 ## Development
 

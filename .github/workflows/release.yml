@@ -1,5 +1,5 @@
-# Builds the Linux and Windows packages. On a v* tag it publishes a GitHub release with
-# SHA256SUMS and signed build provenance. Run it by hand (workflow_dispatch) to build and
+# Builds the Linux and Windows packages. On a v* tag it publishes a GitHub release that is also a
+# signed APT repository, with SHA256SUMS and signed build provenance. Run it by hand (workflow_dispatch) to build and
 # inspect the packages without publishing.
 name: release
 
@@ -57,7 +57,32 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - run: cd dist && sha256sum *.deb *.AppImage *.exe > SHA256SUMS
+      # Flat APT repository signed with the Ergon key; releases/latest/download/ always points at
+      # the newest release, so `apt upgrade` picks up new versions on its own.
+      - name: APT repository index (flat), signed
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+          APT_KEY_FPR: 0DC1DCC935ABC46471C261F029CBFDA511C2A221 # pinned: packaging/ergon-archive-keyring.asc
+        run: |
+          set -euo pipefail
+          cd dist
+          apt-ftparchive packages . | sed 's#^Filename: \./#Filename: #' > Packages
+          gzip -9kn Packages
+          apt-ftparchive \
+            -o APT::FTPArchive::Release::Origin=Ergon -o APT::FTPArchive::Release::Label=Ergon \
+            -o APT::FTPArchive::Release::Suite=stable -o APT::FTPArchive::Release::Codename=stable \
+            -o APT::FTPArchive::Release::Architectures=amd64 \
+            -o APT::FTPArchive::Release::Description="Ergon APT repository" \
+            release . > Release
+          export GNUPGHOME="$(mktemp -d)"
+          printf '%s\n' "$APT_SIGNING_KEY" | gpg --batch --quiet --import
+          gpg --with-colons --list-secret-keys | grep -q "^fpr:::::::::$APT_KEY_FPR:" || { echo "unexpected signing key" >&2; exit 1; }
+          gpg --batch --yes --local-user "$APT_KEY_FPR" --clearsign -o InRelease Release
+          gpg --batch --yes --local-user "$APT_KEY_FPR" --armor --detach-sign -o Release.gpg Release
+          gpg --export "$APT_KEY_FPR" > ergon-archive-keyring.gpg
+          gpg --verify InRelease
+          rm -rf "$GNUPGHOME"
+          sha256sum *.deb *.AppImage *.exe > SHA256SUMS
       # Signed build provenance (SLSA): `gh attestation verify <file> --repo JMS-Forge/ergon`.
       - uses: actions/attest@v4
         with:
@@ -72,4 +97,4 @@ jobs:
         run: |
           cd dist
           gh release create "$GITHUB_REF_NAME" --title "Ergon ${GITHUB_REF_NAME#v}" --generate-notes --latest \
-            *.deb *.AppImage *.exe SHA256SUMS
+            *.deb *.AppImage *.exe SHA256SUMS Packages Packages.gz Release InRelease Release.gpg ergon-archive-keyring.gpg
