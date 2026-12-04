@@ -7,7 +7,7 @@ const win = require("./../win");
 
 module.exports = [
   {
-    label: "Open Kuro",
+    label: "Open Ergon",
     click() {
       win.toggle();
     },

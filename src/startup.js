@@ -5,7 +5,7 @@ const { is } = require("./util");
 const {store: settings} = require("./settings");
 
 const _settings = {
-  name: "Kuro",
+  name: "Ergon",
   path: is.darwin
     ? (app || remote.app).getPath("exe").replace(/\.app\/Content.*/, ".app")
     : undefined,

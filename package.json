@@ -1,31 +1,25 @@
 {
-  "name": "kuro-desktop",
-  "productName": "Kuro",
-  "version": "9.1.3",
-  "description": "Elegant Microsoft To-Do desktop app (Ao fork)",
+  "name": "ergon",
+  "productName": "Ergon",
+  "version": "0.1.0",
+  "description": "Open source Microsoft To Do desktop client for Linux and Windows",
   "license": "MIT",
-  "repository": "davidsmorais/kuro",
-  "author": {
-    "name": "davidsmorais",
-    "email": "david@davidmorais.com",
-    "url": "https://github.com/davidsmorais"
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/JMS-Forge/ergon.git"
   },
-  "maintainers": [
-    {
-      "name": "davidsmorais",
-      "email": "david@davidmorais.com",
-      "url": "https://github.com/davidsmorais"
-    }
-  ],
+  "author": {
+    "name": "João Carlos Ottobboni",
+    "url": "https://github.com/jcottobboni"
+  },
   "scripts": {
     "postinstall": "electron-builder install-app-deps",
     "icons": "electron-icon-maker --input=./static/Icon.png --output=./build/",
-    "test": "xo && stylelint 'src/style/*.css'",
-    "release": "yarn version && rm -rf dist build && yarn icons && electron-builder --publish never",
-    "build-snap": "electron-builder --linux snap",
-    "build-flatpak": "electron-builder build --linux flatpak",
-    "build-win": "electron-builder --win",
-    "start": "electron ."
+    "lint": "xo && stylelint \"src/style/*.css\"",
+    "test": "npm run lint",
+    "start": "electron .",
+    "dist": "electron-builder --linux AppImage deb --publish never",
+    "dist:win": "electron-builder --win nsis --x64 --publish never"
   },
   "dependencies": {
     "auto-launch": "^5.0.6",
@@ -60,7 +54,8 @@
       "quotes": [
         "error",
         "double"
-      ]
+      ],
+      "unicorn/prefer-top-level-await": 0
     },
     "space": 2
   },
@@ -81,14 +76,14 @@
     }
   },
   "build": {
-    "appId": "com.davidsmorais.kuro",
-    "snap": {
-      "title": "Kuro"
-    },
+    "appId": "io.github.jms_forge.ergon",
     "files": [
-      "**/*",
-      "!media${/*}",
-      "!docs${/*}"
+      "index.js",
+      "src/**/*",
+      "static/**/*",
+      "license.md",
+      "NOTICE",
+      "package.json"
     ],
     "win": {
       "target": [
@@ -99,36 +94,14 @@
           ]
         }
       ],
-      "icon": "icons/win/icon.ico",
-      "publish": {
-        "provider": "github",
-        "releaseType": "release"
-      }
-    },
-    "flatpak": {
-      "artifactName": "com.davidsmorais.kuro.${ext}",
-      "category": "Office",
-      "runtime": "org.freedesktop.Platform",
-      "runtimeVersion": "25.08",
-      "sdk": "org.freedesktop.Sdk",
-      "finishArgs": [
-        "--share=network",
-        "--share=ipc",
-        "--socket=x11",
-        "--socket=wayland",
-        "--device=dri",
-        "--filesystem=home"
-      ]
+      "icon": "icons/win/icon.ico"
     },
     "linux": {
       "category": "Office",
       "icon": "icons/png",
-      "description": "Kuro is an unofficial, featureful, open source, community-driven, free Microsoft To-Do app, used by people in more than 120 countries. (Ao fork)",
-      "synopsis": "Elegant Microsoft To-Do desktop app (Ao fork)",
-      "publish": {
-        "provider": "github",
-        "releaseType": "release"
-      },
+      "synopsis": "Open source Microsoft To Do desktop client for Linux and Windows",
+      "description": "Ergon is an open source desktop client for Microsoft To Do, a fork of Kuro and Ao.",
+      "maintainer": "João Carlos Ottobboni",
       "target": [
         {
           "target": "AppImage",
@@ -141,32 +114,28 @@
           "arch": [
             "x64"
           ]
-        },
-        {
-          "target": "pacman",
-          "arch": [
-            "x64"
-          ]
-        },
-        {
-          "target": "rpm",
-          "arch": [
-            "x64"
-          ]
-        },
-        {
-          "target": "snap",
-          "arch": [
-            "x64"
-          ]
-        },
-        {
-          "target": "flatpak",
-          "arch": [
-            "x64"
-          ]
         }
       ]
+    },
+    "productName": "Ergon",
+    "directories": {
+      "output": "dist"
+    },
+    "deb": {
+      "packageName": "ergon"
     }
-  }
+  },
+  "private": true,
+  "homepage": "https://github.com/JMS-Forge/ergon",
+  "bugs": "https://github.com/JMS-Forge/ergon/issues",
+  "contributors": [
+    {
+      "name": "Klaus Sinani",
+      "url": "https://github.com/klaussinani"
+    },
+    {
+      "name": "David Morais",
+      "url": "https://github.com/davidsmorais"
+    }
+  ]
 }

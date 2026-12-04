@@ -1,6 +1,6 @@
 "use strict";
 const {app} = require("electron");
-const {get} = require("https");
+const {get} = require("node:https");
 const dialog = require("./dialog");
 const url = require("./url");
 

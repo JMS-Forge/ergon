@@ -1,6 +1,6 @@
 "use strict";
 const { app, BrowserWindow, Menu, shell, session } = require("electron");
-const fs = require("fs");
+const fs = require("node:fs");
 const kebabCase = require("lodash/kebabCase");
 const { is, readSheet } = require("./src/util");
 const file = require("./src/file");
@@ -39,33 +39,33 @@ app.on("second-instance", () => {
 });
 
 function createMainWindow() {
-  const kuroWindow = new BrowserWindow(win.defaultOpts);
+  const mainWindow = new BrowserWindow(win.defaultOpts);
 
-  kuroWindow.loadURL(url.app);
+  mainWindow.loadURL(url.app);
 
-  kuroWindow.on("close", (error) => {
+  mainWindow.on("close", error => {
     if (!exiting) {
       error.preventDefault();
 
       if (is.darwin) {
         app.hide();
       } else {
-        kuroWindow.hide();
+        mainWindow.hide();
       }
     }
   });
 
-  kuroWindow.on("page-title-updated", (error) => {
+  mainWindow.on("page-title-updated", error => {
     error.preventDefault();
   });
 
-  kuroWindow.on("unresponsive", log);
+  mainWindow.on("unresponsive", log);
 
-  kuroWindow.webContents.on("did-navigate-in-page", (_, url) => {
+  mainWindow.webContents.on("did-navigate-in-page", (_, url) => {
     store.set("lastURL", url);
   });
 
-  return kuroWindow;
+  return mainWindow;
 }
 
 app.whenReady().then(() => {
@@ -86,12 +86,12 @@ app.whenReady().then(() => {
     tray.create();
   }
 
-
   const { webContents } = mainWindow;
 
-    if (store.get('invertNewTaskPosition')) {
-      webContents.executeJavaScript('document.documentElement.classList.add("reverse-new-task")');
-    }
+  if (store.get("invertNewTaskPosition")) {
+    webContents.executeJavaScript("document.documentElement.classList.add(\"reverse-new-task\")");
+  }
+
   webContents.on("dom-ready", () => {
     fs.readdir(file.style, (_error, files) => {
       for (const x of files) {
@@ -100,8 +100,8 @@ app.whenReady().then(() => {
     });
     const customThemeCss = `html.custom-mode {
       ${Object.keys(customTheme)
-        .map((x) => `--${kebabCase(x)}: ${customTheme[x]} !important;`)
-        .join("")}
+    .map(x => `--${kebabCase(x)}: ${customTheme[x]} !important;`)
+    .join("")}
     }`;
 
     webContents.insertCSS(customThemeCss);

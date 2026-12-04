@@ -122,11 +122,10 @@ ipc.on("toggle-sidebar", () => {
 
 ipc.on("return", () => {
   nav.click(".detailFooter-close");
-
 });
 
 ipc.on("exit", () => {
-  dialog.confirmExit()
+  dialog.confirmExit();
 });
 
 ipc.on("invert-new-task-position", () => mode.invertNewTaskPosition());
@@ -159,7 +158,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 // Open links in system browser
 document.addEventListener("click", event => {
-  const TODO_BASE_URL = 'https://to-do.live.com';
+  const TODO_BASE_URL = "https://to-do.live.com";
   const targetUrl = event.target.closest("div.linkedEntity > button.linkedEntity-container")?.title
     || event.target.closest("a[href]")?.href;
   if (targetUrl && targetUrl.startsWith("http") && !targetUrl.startsWith(TODO_BASE_URL)) {

@@ -53,7 +53,7 @@ class Dialog {
     return this._create({
       buttons: ["Done", "Copy"],
       detail: `Created by Greymond.\n\n${this._keyReferenceInfo}`,
-      message: `Kuro ${app.getVersion()} (${os.arch()})`,
+      message: `Ergon ${app.getVersion()} (${os.arch()})`,
       title: "Shortcut Key Reference",
     });
   }
@@ -62,8 +62,8 @@ class Dialog {
     return this._create({
       buttons: ["Done", "Copy"],
       detail: `Created by Klaus Sinani.\n\n${this._systemInfo}`,
-      message: `Kuro ${app.getVersion()} (${os.arch()})`,
-      title: "About Kuro",
+      message: `Ergon ${app.getVersion()} (${os.arch()})`,
+      title: "About Ergon",
     });
   }
 
@@ -84,8 +84,8 @@ class Dialog {
     return this._create({
       buttons: ["Exit", "Dismiss"],
       detail: "Are you sure you want to exit?",
-      message: "Exit Kuro",
-      title: "Kuro - Exit Confirmation",
+      message: "Exit Ergon",
+      title: "Ergon - Exit Confirmation",
     });
   }
 
@@ -93,8 +93,8 @@ class Dialog {
     return this._create({
       buttons: ["Sign Out", "Dismiss"],
       detail: "Are you sure you want to sign out?",
-      message: "Sign out of Kuro",
-      title: "Kuro - Sign Out Confirmation",
+      message: "Sign out of Ergon",
+      title: "Ergon - Sign Out Confirmation",
     });
   }
 
@@ -102,8 +102,8 @@ class Dialog {
     return this._create({
       buttons: ["Restart", "Dismiss"],
       detail: "Would you like to restart now?",
-      message: "Restart Kuro to activate your new settings",
-      title: "Kuro - Restart Required",
+      message: "Restart Ergon to activate your new settings",
+      title: "Ergon - Restart Required",
     });
   }
 
@@ -112,7 +112,7 @@ class Dialog {
       buttons: ["Download", "Dismiss"],
       detail: "Click Download to get it now",
       message: `Version ${version} is now available`,
-      title: "Update Kuro",
+      title: "Update Ergon",
     });
   }
 
@@ -159,9 +159,9 @@ class Dialog {
   noUpdate() {
     return this._create({
       buttons: ["Done"],
-      detail: `Kuro is running on the latest ${app.getVersion()} version`,
+      detail: `Ergon is running on the latest ${app.getVersion()} version`,
       message: "There are currently no updates available",
-      title: "Kuro - No Update Available",
+      title: "Ergon - No Update Available",
     });
   }
 

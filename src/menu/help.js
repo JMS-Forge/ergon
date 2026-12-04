@@ -19,7 +19,7 @@ module.exports = {
       enabled: false,
     },
     {
-      label: "Kuro Homepage",
+      label: "Ergon Homepage",
       click() {
         shell.openExternal(url.homepage);
       },

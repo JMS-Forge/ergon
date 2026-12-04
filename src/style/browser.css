@@ -1,19 +1,19 @@
 :root {
-  --grey: #2d2d2d;
+  --grey: #2D2D2D;
   --med-grey: #666666;
-  --light-grey: #cccccc;
-  --red: #f35863;
-  --blue: #4a7dfd;
-  --skyblue: #3cb9e9;
-  --purple: #7a45bf;
-  --green: #6ec35d;
+  --light-grey: #CCCCCC;
+  --red: #F35863;
+  --blue: #4A7DFD;
+  --skyblue: #3CB9E9;
+  --purple: #7A45BF;
+  --green: #6EC35D;
   --bg-brand: #007262 !important;
-  --bg-brand-hover: #1e9484 !important;
-  --bg-brand-hover-secondary: #004c52 !important;
-  --bg-brand-secondary: #004c52 !important;
-  --bg-brand-disable: #303f40 !important;
+  --bg-brand-hover: #1E9484 !important;
+  --bg-brand-hover-secondary: #004C52 !important;
+  --bg-brand-secondary: #004C52 !important;
+  --bg-brand-disable: #303F40 !important;
 }
-html.reverse-new-task #main .main-background{
+html.reverse-new-task #main .main-background {
   flex-direction: column-reverse;
   margin-bottom: 16px;
 }
@@ -80,11 +80,11 @@ html.side-bar-hidden #container.leftColumn-overlaid #app {
   backdrop-filter: blur(5px);
 }
 #root
-  #container
-  #app
-  #notifications
-  .notificationToast
-  .notificationToast-cancelButton {
+#container
+#app
+#notifications
+.notificationToast
+.notificationToast-cancelButton {
   color: var(--red) !important;
 }
 #root #container #app #notifications .notificationToast button {

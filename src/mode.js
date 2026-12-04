@@ -49,7 +49,6 @@ class Mode {
     settings.set("invertNewTaskPosition", invert);
   }
 
-
   autoNight() {
     return settings.get("autoNightMode")
       ? this._enableAutoNight()
@@ -72,7 +71,6 @@ class Mode {
         document.documentElement.classList.toggle(`${x}-mode`, modes[x]);
       }
     });
-
   }
 }
 

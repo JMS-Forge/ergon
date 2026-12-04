@@ -177,7 +177,7 @@ module.exports = {
       },
     },
     {
-      label: "Edit Kuro Settings (JSON)",
+      label: "Edit Ergon Settings (JSON)",
       accelerator: "CmdorCtrl+.",
       click() {
         shell.openPath(file.localConfig);
@@ -231,7 +231,7 @@ module.exports = {
       },
     },
     {
-      label: "Exit Kuro",
+      label: "Exit Ergon",
       visible: !is.darwin,
       accelerator: setAcc("exit", "CmdorCtrl+Q"),
       click() {

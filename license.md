@@ -2,7 +2,8 @@ MIT License
 
 Copyright (c) 2017 - present
 Original Creator - Klaus Sinani <klaussinani@gmail.com> (klaussinani.github.io)
-Current Maintainer - David Morais <david@davidmorais.com> (david@davidmorais.com)
+Kuro maintainer - David Morais <david@davidmorais.com> (github.com/davidsmorais)
+Ergon - Copyright (c) 2026 - present João Carlos Ottobboni (github.com/JMS-Forge/ergon)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

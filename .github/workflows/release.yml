@@ -1,0 +1,75 @@
+# Builds the Linux and Windows packages. On a v* tag it publishes a GitHub release with
+# SHA256SUMS and signed build provenance. Run it by hand (workflow_dispatch) to build and
+# inspect the packages without publishing.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build (${{ matrix.os }})
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24 # no cache: release builds never restore caches written by other workflows
+      - name: Check the tag matches package.json
+        if: startsWith(github.ref, 'refs/tags/')
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - run: yarn install --frozen-lockfile
+      - run: yarn icons
+      - if: runner.os == 'Linux'
+        run: yarn dist
+      - if: runner.os == 'Windows'
+        run: yarn dist:win
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ runner.os }}
+          path: |
+            dist/*.deb
+            dist/*.AppImage
+            dist/*.exe
+          if-no-files-found: error
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - run: cd dist && sha256sum *.deb *.AppImage *.exe > SHA256SUMS
+      # Signed build provenance (SLSA): `gh attestation verify <file> --repo JMS-Forge/ergon`.
+      - uses: actions/attest@v4
+        with:
+          subject-path: |
+            dist/*.deb
+            dist/*.AppImage
+            dist/*.exe
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd dist
+          gh release create "$GITHUB_REF_NAME" --title "Ergon ${GITHUB_REF_NAME#v}" --generate-notes --latest \
+            *.deb *.AppImage *.exe SHA256SUMS

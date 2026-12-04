@@ -1,5 +1,7 @@
 "use strict";
-const { activate } = require("./../win");
+const win = require("./../win");
+
+const { activate } = win;
 const { is } = require("./../util");
 const { setAcc } = require("./../keymap");
 const dialog = require("./../dialog");
