@@ -216,7 +216,18 @@ function setupTray(): void {
   tray.on("click", toggleMain);
 }
 
+let registeredShortcuts = "";
+
+/**
+ * Global shortcuts. On GNOME/KDE Wayland each registration goes through the desktop portal, which
+ * shows a permission dialog: register only when the shortcuts actually change, and never in test
+ * or unpackaged runs (set ERGON_SHORTCUTS=1 to try them while developing).
+ */
 function registerShortcuts(): void {
+  if (TEST_MODE || (!app.isPackaged && process.env.ERGON_SHORTCUTS !== "1")) return;
+  const wanted = `${settings.quickCaptureShortcut}|${settings.showWindowShortcut}`;
+  if (wanted === registeredShortcuts) return;
+  registeredShortcuts = wanted;
   globalShortcut.unregisterAll();
   const tryRegister = (accel: string, fn: () => void) => {
     if (!accel) return;
