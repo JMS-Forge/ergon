@@ -1,27 +1,8 @@
-# env
-.env
-# dependencies
 node_modules
-
-# logs
-*.log
-
-# OS
-.DS_Store
-.dccache
-
-# IDE
-.vscode
-.idea
-*.swp
-*.swo
-
-# compiled
+out
 dist
 build
-
-# Nix compiled
-result
-
-# Flatpak
-.flatpak-builder
+test-results
+playwright-report
+*.log
+.env*
