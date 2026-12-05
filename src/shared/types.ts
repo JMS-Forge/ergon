@@ -121,6 +121,8 @@ export interface Settings {
   closeToTray: boolean;
   /** Application (client) ID typed by the user; overrides the built-in one. */
   clientId: string;
+  /** Lists that agents (MCP) and the Copilot may change. */
+  agentWritableLists: string[];
 }
 
 export const defaultSettings: Settings = {
@@ -131,6 +133,7 @@ export const defaultSettings: Settings = {
   launchAtLogin: false,
   closeToTray: true,
   clientId: "",
+  agentWritableLists: [],
 };
 
 export type AuthState =

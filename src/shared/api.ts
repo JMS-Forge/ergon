@@ -37,6 +37,8 @@ export interface ErgonApi {
     version(): Promise<string>;
     openExternal(url: string): Promise<void>;
     hideQuickCapture(): Promise<void>;
+    /** Opens the local audit log of agent and Copilot actions. */
+    openAuditLog(): Promise<void>;
   };
   /** Subscribe to pushes from main. Returns an unsubscribe function. */
   on(channel: "snapshot" | "auth" | "settings" | "focus-new-task", fn: (payload: unknown) => void): () => void;
@@ -50,7 +52,7 @@ export const INVOKE_CHANNELS = [
   "tasks:create", "tasks:update", "tasks:remove", "tasks:move", "tasks:setMyDay",
   "steps:add", "steps:update", "steps:remove",
   "settings:get", "settings:set",
-  "app:version", "app:openExternal", "app:hideQuickCapture",
+  "app:version", "app:openExternal", "app:hideQuickCapture", "app:openAuditLog",
 ] as const;
 
 export type InvokeChannel = (typeof INVOKE_CHANNELS)[number];

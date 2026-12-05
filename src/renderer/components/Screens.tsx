@@ -62,6 +62,40 @@ function ClientIdInput({ initial = "" }: { initial?: string }) {
   );
 }
 
+function AgentsSection() {
+  const { settings, snapshot, t } = useUi();
+  const allowed = new Set(settings.agentWritableLists);
+  const toggle = (id: string, on: boolean) => {
+    const next = new Set(allowed);
+    if (on) next.add(id);
+    else next.delete(id);
+    void window.ergon.settings.set({ agentWritableLists: [...next] });
+  };
+  return (
+    <section className="settings-section" data-testid="agents">
+      <h3>{t.agents}</h3>
+      <p className="hint">{t.agentsHint}</p>
+      <code className="command">claude mcp add ergon -- ergon --mcp</code>
+      {snapshot.lists.length > 0 && (
+        <>
+          <p className="hint">{t.agentsWrite}</p>
+          <div className="list-checks">
+            {snapshot.lists.map((l) => (
+              <label key={l.id} className="check-field">
+                <input type="checkbox" checked={allowed.has(l.id)} onChange={(e) => toggle(l.id, e.target.checked)} data-testid={`agent-write-${l.displayName}`} />
+                <span>{l.displayName}</span>
+              </label>
+            ))}
+          </div>
+        </>
+      )}
+      <button className="secondary" onClick={() => void window.ergon.app.openAuditLog()}>
+        {t.auditLog}
+      </button>
+    </section>
+  );
+}
+
 export function SettingsDialog() {
   const { settings, t, auth, set } = useUi();
   const [version, setVersion] = useState("");
@@ -114,6 +148,7 @@ export function SettingsDialog() {
           </span>
           <ClientIdInput initial={settings.clientId} />
         </div>
+        {auth?.status === "signedIn" && <AgentsSection />}
         {auth?.status === "signedIn" && (
           <div className="account">
             <div>

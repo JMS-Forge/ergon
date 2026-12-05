@@ -6,8 +6,15 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { AUTH_BASE, isClientId, runtimeConfig } from "../shared/config";
 import { defaultSettings, type NewTask, type Settings, type TaskPatch } from "../shared/types";
+import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
+import { spawn } from "node:child_process";
+import type { Server } from "node:net";
+import { isoDate } from "../shared/dates";
+import { runBridge, startAgentServer } from "./agent-socket";
+import { AuditLog } from "./audit";
 import type { SecretStore } from "./auth";
 import { Engine } from "./engine";
+import { createMcpServer } from "./mcp";
 
 // Development and test overrides (fake Graph, separate data folder) only in unpackaged runs: an
 // installed Ergon ignores them, so nothing in the environment can point it at another endpoint.
@@ -17,7 +24,21 @@ const DEV_ENV = app.isPackaged
 if (!app.isPackaged && process.env.ERGON_USER_DATA) app.setPath("userData", process.env.ERGON_USER_DATA);
 const TEST_MODE = runtimeConfig(DEV_ENV).authBase !== AUTH_BASE;
 
-if (!app.requestSingleInstanceLock()) app.exit(0);
+/** `ergon --mcp`: a stdio bridge for agents (Claude Code) to the running app; no window, no lock. */
+const MCP_MODE = process.argv.includes("--mcp");
+if (MCP_MODE) {
+  const launch = () => {
+    const args = app.isPackaged ? ["--hidden"] : [app.getAppPath(), "--hidden"];
+    spawn(process.env.APPIMAGE || process.execPath, args, { detached: true, stdio: "ignore", env: { ...process.env } }).unref();
+  };
+  runBridge(app.getPath("userData"), launch, (m) => process.stderr.write(`ergon: ${m}\n`)).then(
+    () => app.exit(0),
+    (err: Error) => {
+      process.stderr.write(`ergon: ${err.message}\n`);
+      app.exit(1);
+    },
+  );
+} else if (!app.requestSingleInstanceLock()) app.exit(0);
 
 const root = join(__dirname, "..", "..");
 const rendererIndex = join(root, "out", "renderer", "index.html");
@@ -31,6 +52,8 @@ let quickWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let quitting = false;
 let settings: Settings = { ...defaultSettings };
+let audit = new AuditLog(null);
+let agentServer: Server | null = null;
 
 // ---------- settings
 
@@ -353,7 +376,12 @@ function registerIpc(): void {
       patch.clientId = id;
       if (!DEV_ENV.ERGON_CLIENT_ID) await engine.setClientId(id || runtimeConfig({}).clientId);
     }
-    const allowed = Object.keys(defaultSettings) as (keyof Settings)[];
+    if ("agentWritableLists" in patch) {
+      const v = patch.agentWritableLists;
+      if (!Array.isArray(v) || v.length > 1000 || !v.every((x) => typeof x === "string" && x.length <= 512)) throw new Error("invalid list ids");
+      settings.agentWritableLists = [...new Set(v)];
+    }
+    const allowed = (Object.keys(defaultSettings) as (keyof Settings)[]).filter((k) => !Array.isArray(defaultSettings[k]));
     for (const k of allowed) if (k in patch && typeof patch[k] === typeof defaultSettings[k]) (settings as unknown as Record<string, unknown>)[k] = patch[k];
     saveSettings();
     registerShortcuts();
@@ -369,6 +397,11 @@ function registerIpc(): void {
     return shell.openExternal(url);
   });
   handle("app:hideQuickCapture", () => quickWindow?.hide());
+  handle("app:openAuditLog", async () => {
+    if (!audit.file) return;
+    if (!existsSync(audit.file)) writeFileSync(audit.file, "", { mode: 0o600 });
+    await shell.openPath(audit.file);
+  });
 }
 
 // ---------- lifecycle
@@ -381,9 +414,34 @@ app.on("before-quit", () => {
 app.on("window-all-closed", () => {
   if (!tray) app.quit();
 });
-app.on("will-quit", () => globalShortcut.unregisterAll());
+app.on("will-quit", () => {
+  globalShortcut.unregisterAll();
+  agentServer?.close();
+});
+
+/** Serves MCP to `ergon --mcp` bridges: one MCP session per connection. */
+async function startAgents(): Promise<void> {
+  try {
+    agentServer = await startAgentServer(app.getPath("userData"), async (socket) => {
+      const server = createMcpServer({
+        engine,
+        audit,
+        writableLists: () => settings.agentWritableLists,
+        version: app.getVersion(),
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+        today: () => isoDate(new Date()),
+        flush: () => Promise.race([engine.syncNow().catch(() => {}), new Promise<void>((r) => setTimeout(r, 8000))]),
+      });
+      socket.on("close", () => void server.close().catch(() => {}));
+      await server.connect(new StdioServerTransport(socket, socket));
+    });
+  } catch (err) {
+    console.error("agent channel unavailable:", (err as Error).message);
+  }
+}
 
 void app.whenReady().then(async () => {
+  if (MCP_MODE) return;
   app.setAppUserModelId("io.github.jms_forge.ergon");
   settings = loadSettings();
   Menu.setApplicationMenu(
@@ -405,8 +463,10 @@ void app.whenReady().then(async () => {
   session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === "notifications");
   session.defaultSession.setDevicePermissionHandler(() => false);
 
+  audit = new AuditLog(join(app.getPath("userData"), "audit.log"));
   engine = await createEngine();
   registerIpc();
+  await startAgents();
   mainWindow = createMainWindow();
   if (!TEST_MODE) setupTray();
   registerShortcuts();
