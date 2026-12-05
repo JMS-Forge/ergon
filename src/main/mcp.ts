@@ -56,8 +56,14 @@ export function createMcpServer(d: McpDeps): McpServer {
 
   /** Runs a write if the list is allowed; audits either way. */
   const write = async (action: string, listId: string, taskId: string | undefined, run: () => Promise<Result> | Result): Promise<Result> => {
-    if (!signedIn()) return fail("Ergon is not signed in to Microsoft. Ask the user to open Ergon and sign in.");
-    if (!data().lists[listId]) return fail(`No list with id "${listId}". Use list_lists.`);
+    if (!signedIn()) {
+      d.audit.write({ source: "mcp", action, listId, taskId, result: "denied", detail: "not signed in" });
+      return fail("Ergon is not signed in to Microsoft. Ask the user to open Ergon and sign in.");
+    }
+    if (!data().lists[listId]) {
+      d.audit.write({ source: "mcp", action, listId, taskId, result: "denied", detail: "unknown list" });
+      return fail(`No list with id "${listId}". Use list_lists.`);
+    }
     if (!d.writableLists().includes(listId)) {
       d.audit.write({ source: "mcp", action, listId, taskId, result: "denied" });
       return fail(`Changing the list "${listName(listId)}" is off. Ask the user to allow it in Ergon: Settings > Agents (MCP).`);

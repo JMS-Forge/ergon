@@ -43,7 +43,9 @@ describe("agent channel auth", () => {
       served++;
     });
     const { writeFileSync } = await import("node:fs");
-    writeFileSync(join(dir, "agent.token"), "0".repeat(64));
+    const { readFileSync } = await import("node:fs");
+    const [, path] = readFileSync(join(dir, "agent.token"), "utf8").split("\n");
+    writeFileSync(join(dir, "agent.token"), `${"0".repeat(64)}\n${path}\n`);
     const sock = await connectAgent(dir);
     await new Promise((r) => sock.on("close", r));
     expect(served).toBe(0);

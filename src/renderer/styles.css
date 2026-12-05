@@ -238,3 +238,4 @@ em { font-style: normal; }
 .cta { background: var(--accent); color: #fff; padding: 7px 16px; border-radius: 6px; font-weight: 600; }
 .cta:disabled { opacity: 0.55; }
 .settings-section .secondary:hover, .copilot .secondary:hover { border-color: var(--accent); color: var(--accent); }
+.copilot-changes span { white-space: pre-wrap; }

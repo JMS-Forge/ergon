@@ -262,6 +262,15 @@ test("copilot is off by default; on, it shows what it sends and applies only wha
     await page.getByTestId("copilot-save-key").click();
     await expect(page.getByTestId("copilot-settings")).not.toContainText("Nenhuma chave salva");
     await page.screenshot({ path: "test-results/settings-copilot.png" });
+    // Pointing the provider at another endpoint drops the key, which was saved for the old one.
+    await page.getByTestId("copilot-url").fill(`${ai.url}/other`);
+    await page.getByTestId("copilot-url").blur();
+    await expect.poll(() => page.evaluate(async () => (await window.ergon.copilot.status()).hasKey)).toBe(false);
+    await page.getByTestId("copilot-url").fill(ai.url);
+    await page.getByTestId("copilot-url").blur();
+    await page.getByTestId("copilot-key").fill("sk-test");
+    await page.getByTestId("copilot-save-key").click();
+    await expect.poll(() => page.evaluate(async () => (await window.ergon.copilot.status()).hasKey)).toBe(true);
     await page.keyboard.press("Escape");
     expect(ai.requests).toHaveLength(0);
 

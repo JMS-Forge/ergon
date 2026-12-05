@@ -75,15 +75,17 @@ export function CopilotDialog() {
   const describe = (c: ProposedChange): string => {
     switch (c.type) {
       case "createTask":
-        return [c.title, c.due ? `· ${t.dueDate} ${c.due}` : "", c.important ? "· ★" : ""].filter(Boolean).join(" ");
+        return [c.title, c.due ? `· ${t.dueDate} ${c.due}` : "", c.important ? "· ★" : "", c.note ? `\n${c.note.length > 300 ? `${c.note.slice(0, 300)}…` : c.note}` : ""]
+          .filter(Boolean)
+          .join(" ");
       case "addStep":
         return `${t.cpStep}: ${c.text}`;
       case "myDay":
         return `${taskTitle(c.taskId)} — ${c.reason}`;
       case "setDue":
-        return `${t.dueDate}: ${c.due ?? t.cpNone}`;
+        return `${taskTitle(c.taskId)} · ${t.dueDate}: ${c.due ?? t.cpNone}`;
       case "setImportant":
-        return c.important ? t.cpMarkImportant : t.cpUnmarkImportant;
+        return `${taskTitle(c.taskId)} · ${c.important ? t.cpMarkImportant : t.cpUnmarkImportant}`;
     }
   };
 

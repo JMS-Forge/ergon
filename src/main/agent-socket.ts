@@ -1,17 +1,25 @@
 // Local channel between `ergon --mcp` (started by an agent) and the running app. A Unix socket (or
 // a named pipe on Windows) in the user's data folder, plus a random token in a 0600 file that the
 // client sends as the first line: only processes of this user can read it.
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { connect, createServer, type Server, type Socket } from "node:net";
 import { join } from "node:path";
 
+/**
+ * Where the app listens. On Windows the pipe name is random per run and written next to the token,
+ * so another local process cannot create the pipe first and pose as Ergon.
+ */
 export function agentEndpoint(dataDir: string): { path: string; tokenFile: string } {
-  const path =
-    process.platform === "win32"
-      ? `\\\\.\\pipe\\ergon-agent-${createHash("sha256").update(dataDir.toLowerCase()).digest("hex").slice(0, 16)}`
-      : join(dataDir, "agent.sock");
+  const path = process.platform === "win32" ? `\\\\.\\pipe\\ergon-agent-${randomBytes(16).toString("hex")}` : join(dataDir, "agent.sock");
   return { path, tokenFile: join(dataDir, "agent.token") };
+}
+
+/** agent.token holds "<token>\n<endpoint path>". */
+function readTicket(tokenFile: string): { token: string; path: string } {
+  const [token = "", path = ""] = readFileSync(tokenFile, "utf8").split("\n").map((l) => l.trim());
+  if (!token || !path) throw new Error("no agent ticket");
+  return { token, path };
 }
 
 const MAX_HELLO = 256;
@@ -23,7 +31,7 @@ const MAX_HELLO = 256;
 export function startAgentServer(dataDir: string, onAgent: (socket: Socket) => Promise<void>): Promise<Server> {
   const { path, tokenFile } = agentEndpoint(dataDir);
   const token = randomBytes(32).toString("hex");
-  writeFileSync(tokenFile, token, { mode: 0o600 });
+  writeFileSync(tokenFile, `${token}\n${path}\n`, { mode: 0o600 });
   chmodSync(tokenFile, 0o600);
   if (process.platform !== "win32" && existsSync(path)) rmSync(path, { force: true });
 
@@ -59,17 +67,20 @@ export function startAgentServer(dataDir: string, onAgent: (socket: Socket) => P
 
   return new Promise((resolve, reject) => {
     server.once("error", reject);
+    // Owner-only from birth: no window between listen() and chmod().
+    const old = process.platform === "win32" ? null : process.umask(0o177);
     server.listen(path, () => {
+      if (old !== null) process.umask(old);
       if (process.platform !== "win32") chmodSync(path, 0o600);
       resolve(server);
     });
+    server.once("error", () => old !== null && process.umask(old));
   });
 }
 
 /** Opens an authenticated connection, or throws (ENOENT/ECONNREFUSED when the app is not running). */
 export function connectAgent(dataDir: string): Promise<Socket> {
-  const { path, tokenFile } = agentEndpoint(dataDir);
-  const token = readFileSync(tokenFile, "utf8").trim();
+  const { token, path } = readTicket(join(dataDir, "agent.token"));
   return new Promise((resolve, reject) => {
     const socket = connect(path, () => {
       socket.off("error", reject);
@@ -101,7 +112,7 @@ export async function runBridge(dataDir: string, launchApp: () => void, log: (ms
   }
   if (!socket) throw new Error("Could not reach Ergon. Open the app once and sign in, then try again.");
   const s = socket;
-  if (process.env.ERGON_DEBUG) log(`connected to ${agentEndpoint(dataDir).path}`);
+  if (process.env.ERGON_DEBUG) log("connected to Ergon");
   s.on("error", (e) => log(`channel error: ${e.message}`));
   await new Promise<void>((resolve) => {
     process.stdin.pipe(s);

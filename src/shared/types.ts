@@ -121,7 +121,7 @@ export interface Settings {
   closeToTray: boolean;
   /** Application (client) ID typed by the user; overrides the built-in one. */
   clientId: string;
-  /** Lists that agents (MCP) and the Copilot may change. */
+  /** Lists that agents (MCP) may change. The Copilot needs no list permission: the user confirms each change. */
   agentWritableLists: string[];
   /** "off" | "anthropic" | "openai" | "ollama". Off by default: nothing is sent to any AI. */
   copilotProvider: string;

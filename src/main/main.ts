@@ -59,11 +59,11 @@ let settings: Settings = { ...defaultSettings };
 let audit = new AuditLog(null);
 let agentServer: Server | null = null;
 /** One key per provider, so switching provider never sends a key to another service. */
-const copilotKeys: Partial<Record<string, SecretStore>> = {};
-const copilotKey = async (): Promise<SecretStore | null> => {
+const copilotKeys: Partial<Record<string, Promise<SecretStore>>> = {};
+const copilotKey = (): Promise<SecretStore | null> => {
   const p = settings.copilotProvider;
-  if (p !== "anthropic" && p !== "openai" && p !== "ollama") return null;
-  copilotKeys[p] ??= await keychainSecrets(`copilot-${p}.bin`);
+  if (p !== "anthropic" && p !== "openai" && p !== "ollama") return Promise.resolve(null);
+  copilotKeys[p] ??= keychainSecrets(`copilot-${p}.bin`);
   return copilotKeys[p]!;
 };
 
@@ -428,6 +428,14 @@ function registerIpc(): void {
     if (typeof patch.copilotBaseUrl === "string") {
       patch.copilotBaseUrl = patch.copilotBaseUrl.trim();
       if (patch.copilotBaseUrl) checkEndpoint(patch.copilotBaseUrl);
+    }
+    // A new provider starts from its own defaults; a key is bound to the endpoint it was saved for,
+    // so pointing the provider somewhere else drops the key and asks for it again.
+    if (typeof patch.copilotProvider === "string" && patch.copilotProvider !== settings.copilotProvider) {
+      patch.copilotModel = "";
+      patch.copilotBaseUrl = "";
+    } else if (typeof patch.copilotBaseUrl === "string" && patch.copilotBaseUrl !== settings.copilotBaseUrl) {
+      await (await copilotKey())?.clear();
     }
     const allowed = (Object.keys(defaultSettings) as (keyof Settings)[]).filter((k) => !Array.isArray(defaultSettings[k]));
     for (const k of allowed) if (k in patch && typeof patch[k] === typeof defaultSettings[k]) (settings as unknown as Record<string, unknown>)[k] = patch[k];
