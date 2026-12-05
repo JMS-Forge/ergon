@@ -5,6 +5,8 @@ versions may change behavior.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-05
+
 ### Added
 
 - Copilot (off by default): Claude through the official Anthropic SDK, any OpenAI-compatible API or
