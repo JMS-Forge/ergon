@@ -1,3 +1,4 @@
+import { CopilotButton } from "./Copilot";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronDown, ChevronRight, CircleAlert, Plus, RefreshCw, Trash2, WifiOff } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
@@ -67,6 +68,9 @@ export function TaskList() {
           {subtitle && <p className="subtitle">{subtitle}</p>}
         </div>
         <div className="head-actions">
+          {!search && view.kind === "smart" && view.id === "myday" && <CopilotButton action={{ kind: "planDay" }} label={t.cpPlanDay} testId="cp-plan-day" />}
+          {!search && list && <CopilotButton action={{ kind: "extract", listId: list.id }} label={t.cpExtract} testId="cp-extract" />}
+          {!search && list && <CopilotButton action={{ kind: "summarize", listId: list.id }} label={t.cpSummarize} testId="cp-summarize" />}
           <SyncBadge />
           {list && list.wellknownListName === "none" && list.isOwner !== false && <DeleteList listId={list.id} />}
         </div>

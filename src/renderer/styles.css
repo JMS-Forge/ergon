@@ -220,3 +220,21 @@ em { font-style: normal; }
 .settings-section .command { font-family: ui-monospace, monospace; font-size: 12px; background: var(--input); padding: 6px 8px; border-radius: 6px; user-select: all; }
 .list-checks { display: flex; flex-direction: column; gap: 4px; }
 .list-checks .check-field { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+
+.copilot-btn { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--input); color: var(--text); cursor: pointer; }
+.copilot-btn:hover { border-color: var(--accent, #4f6bed); }
+.copilot-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.head-actions { flex-wrap: wrap; justify-content: flex-end; }
+.modal.copilot { width: min(640px, 92vw); display: flex; flex-direction: column; gap: 10px; }
+.modal.copilot h2 { display: flex; align-items: center; gap: 8px; }
+.modal.copilot textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--input); color: var(--text); resize: vertical; }
+.copilot-preview { max-height: 260px; overflow: auto; white-space: pre-wrap; font-size: 11.5px; background: var(--input); border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin: 0; }
+.copilot-text { white-space: pre-wrap; margin: 0; line-height: 1.45; }
+.copilot-changes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.copilot-changes .check-field { display: flex; gap: 8px; align-items: flex-start; }
+.copilot-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.link-btn { background: none; border: none; padding: 0; color: var(--accent, #4f6bed); cursor: pointer; font-size: 12px; align-self: flex-start; text-decoration: underline; }
+.hint.small { font-size: 11px; }
+.cta { background: var(--accent); color: #fff; padding: 7px 16px; border-radius: 6px; font-weight: 600; }
+.cta:disabled { opacity: 0.55; }
+.settings-section .secondary:hover, .copilot .secondary:hover { border-color: var(--accent); color: var(--accent); }

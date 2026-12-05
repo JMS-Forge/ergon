@@ -25,6 +25,8 @@ for **Microsoft To Do** on Linux and Windows. [Leia em português](README.pt-BR.
 | Smart lists | My Day, Important, Planned (grouped by overdue, today, tomorrow, this week, later) and All |
 | Quick capture | A global shortcut opens a small box anywhere: `pay the bill tomorrow 9am ! #home` sets the date, the reminder, the star and the list. Portuguese and English |
 | Desktop | Tray icon, start at login, native reminder notifications, keyboard shortcuts, light and dark themes, Portuguese and English UI |
+| Copilot (opt-in) | Claude, any OpenAI-compatible API or local Ollama: break a task into steps, suggest due date and importance, plan the day, create tasks from pasted text, summarize a list. Off by default; you see the exact text before it is sent, and nothing is saved until you confirm |
+| Agents (MCP) | `ergon --mcp` lets Claude Code and other agents read, search, create and complete tasks through Ergon. Writes only to lists you allow; every write goes to a local audit log |
 
 "My Day" is kept on your computer: Microsoft Graph does not expose it to other apps.
 
@@ -32,12 +34,27 @@ for **Microsoft To Do** on Linux and Windows. [Leia em português](README.pt-BR.
 
 | Phase | What |
 |---|---|
-| 2. Copilot (opt-in) | Claude, any OpenAI-compatible API or local Ollama: break a task into steps, plan the day, turn notes or e-mails into tasks. Every change is shown before it is saved |
-| 3. MCP server | `ergon --mcp` lets agents such as Claude Code read and create tasks through Ergon, with writes only where you allow them |
-| 4. Integrations | Calendar, GitHub/Azure DevOps issues, multiple accounts |
+| Next | Integrations | Calendar, GitHub/Azure DevOps issues, multiple accounts |
 
 Principles: nothing is sent to an AI provider unless you turn it on; no telemetry; your data goes
 only to Microsoft (your To Do account) and to the providers you choose.
+
+## Copilot and agents
+
+**Copilot:** Settings › Copilot. Pick a provider and paste its API key (kept in the OS keychain,
+one per provider); the buttons then show up in the task details, in My Day and at the top of each
+list. With Claude the default model is `claude-opus-5-5`; Ollama needs no key.
+
+**Claude Code (MCP):**
+
+```bash
+claude mcp add ergon -- ergon --mcp
+```
+
+Ergon must have signed in once; if it is not running, the bridge starts it in the background.
+Tools: `list_lists`, `list_tasks`, `search_tasks`, `get_task`, `create_task`, `update_task`,
+`complete_task`, `add_step`. To allow writes, tick the list in Settings › Agents; "Open audit log"
+shows what each agent did (without task contents).
 
 ## Install
 

@@ -1,3 +1,4 @@
+import { CopilotDialog } from "./components/Copilot";
 import { useEffect } from "react";
 import { toggleComplete, toggleImportant, toggleMyDay } from "./actions";
 import { Detail } from "./components/Detail";
@@ -7,7 +8,7 @@ import { TaskList } from "./components/TaskList";
 import { useUi } from "./state";
 
 export function App({ quick }: { quick: boolean }) {
-  const { auth, snapshot, selectedTaskId, settingsOpen } = useUi();
+  const { auth, snapshot, selectedTaskId, settingsOpen, copilot } = useUi();
   useShortcuts(!quick);
 
   if (quick) return <QuickCapture />;
@@ -21,6 +22,7 @@ export function App({ quick }: { quick: boolean }) {
       <TaskList />
       {selected && <Detail task={selected} />}
       {settingsOpen && <SettingsDialog />}
+      {copilot && <CopilotDialog key={JSON.stringify(copilot)} />}
     </div>
   );
 }
@@ -47,6 +49,7 @@ function useShortcuts(enabled: boolean) {
         return void window.ergon.data.syncNow();
       }
       if (e.key === "Escape") {
+        if (useUi.getState().copilot) return set({ copilot: null });
         if (settingsOpen) return set({ settingsOpen: false });
         if (!typing && task) return set({ selectedTaskId: null });
       }

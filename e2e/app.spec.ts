@@ -242,3 +242,53 @@ test("agents read through ergon --mcp and write only to allowed lists", async ()
   expect(log.map((e: { action: string; result: string }) => `${e.action}:${e.result}`)).toEqual(["create_task:denied", "create_task:ok", "complete_task:ok"]);
   expect(JSON.stringify(log)).not.toContain("Ligar para o banco");
 });
+
+test("copilot is off by default; on, it shows what it sends and applies only what the user keeps", async () => {
+  const { startFakeAi } = await import("./fake-ai");
+  const ai = await startFakeAi();
+  try {
+    const listId = [...fake.state.lists.keys()][0]!;
+    fake.addTask(listId, "Declarar imposto");
+    await signIn();
+    await row("Declarar imposto").click();
+    await expect(page.getByTestId("detail")).toBeVisible();
+    await expect(page.getByTestId("cp-breakdown")).toHaveCount(0);
+
+    await page.getByTestId("open-settings").click();
+    await page.getByTestId("copilot-provider").selectOption("anthropic");
+    await page.getByTestId("copilot-url").fill(ai.url);
+    await page.getByTestId("copilot-url").blur();
+    await page.getByTestId("copilot-key").fill("sk-test");
+    await page.getByTestId("copilot-save-key").click();
+    await expect(page.getByTestId("copilot-settings")).not.toContainText("Nenhuma chave salva");
+    await page.screenshot({ path: "test-results/settings-copilot.png" });
+    await page.keyboard.press("Escape");
+    expect(ai.requests).toHaveLength(0);
+
+    ai.answer = { steps: ["Juntar recibos", "Baixar o programa", "Enviar a declaração"], comment: "Três passos, começando pelos recibos." };
+    await page.getByTestId("cp-breakdown").click();
+    await page.getByTestId("copilot-preview").click();
+    await expect(page.getByTestId("copilot-preview-text")).toContainText("Task: Declarar imposto");
+    expect(ai.requests).toHaveLength(0);
+    await page.getByTestId("copilot-run").click();
+    await expect(page.getByTestId("copilot-answer")).toContainText("Três passos");
+    await page.getByTestId("copilot").locator("input[type=checkbox]").nth(1).uncheck();
+    await page.screenshot({ path: "test-results/copilot-proposal.png" });
+    await page.getByTestId("copilot-apply").click();
+    await expect(page.getByTestId("copilot")).toHaveCount(0);
+    const steps = page.getByTestId("detail").locator(".step:not(.add) input");
+    await expect(steps).toHaveCount(2);
+    await expect(steps.nth(0)).toHaveValue("Juntar recibos");
+    await expect(steps.nth(1)).toHaveValue("Enviar a declaração");
+    const created = [...fake.state.tasks.values()].find((t) => t.title === "Declarar imposto")!;
+    await expect.poll(() => (fake.state.steps.get(created.id as string) ?? []).length).toBe(2);
+    expect(ai.requests).toHaveLength(1);
+  } finally {
+    await ai.close();
+  }
+  const { readFileSync } = await import("node:fs");
+  const log = readFileSync(join(userData, "audit.log"), "utf8");
+  expect(log).toContain('"source":"copilot"');
+  expect(log).not.toContain("Declarar imposto");
+  expect(readFileSync(join(userData, "settings.json"), "utf8")).not.toContain("sk-test");
+});

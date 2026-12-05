@@ -1,3 +1,4 @@
+import { CopilotSettings } from "./Copilot";
 import { LogOut, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import icon from "../../../static/Icon.png";
@@ -148,6 +149,7 @@ export function SettingsDialog() {
           </span>
           <ClientIdInput initial={settings.clientId} />
         </div>
+        {auth?.status === "signedIn" && <CopilotSettings />}
         {auth?.status === "signedIn" && <AgentsSection />}
         {auth?.status === "signedIn" && (
           <div className="account">

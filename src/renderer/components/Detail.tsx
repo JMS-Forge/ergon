@@ -1,3 +1,4 @@
+import { CopilotButton } from "./Copilot";
 import { Bell, CalendarDays, Plus, Repeat, Star, Sun, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { dateOf, isoDate, recurrenceFor, repeatKindOf, timeOf, toGraphDate, type RepeatKind } from "../../shared/dates";
@@ -43,6 +44,11 @@ export function Detail({ task }: { task: Task }) {
           <button className={`star${task.importance === "high" ? " on" : ""}`} aria-label={t.markImportant} onClick={() => void toggleImportant(task)}>
             <Star size={20} />
           </button>
+        </div>
+
+        <div className="copilot-row">
+          <CopilotButton action={{ kind: "breakdown", taskId: task.id }} label={t.cpBreakdown} testId="cp-breakdown" />
+          <CopilotButton action={{ kind: "triage", taskId: task.id }} label={t.cpTriage} testId="cp-triage" />
         </div>
 
         <div className="card steps">

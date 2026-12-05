@@ -5,6 +5,16 @@ versions may change behavior.
 
 ## [Unreleased]
 
+### Added
+
+- Copilot (off by default): Claude through the official Anthropic SDK, any OpenAI-compatible API or
+  local Ollama. Break a task into steps, suggest due date and importance, plan My Day, create tasks
+  from pasted text, summarize a list. Shows the exact text before sending; changes are a proposal
+  the user picks from. One API key per provider in the OS keychain.
+- MCP server for agents: `ergon --mcp` bridges stdio to the running app through a local socket (named
+  pipe on Windows) with a per-run token. Reads always; writes only to lists allowed in Settings.
+- Local audit log of agent and Copilot actions, without task contents, prompts or keys.
+
 ## [0.2.0] - 2026-12-04
 
 Ergon becomes a native Microsoft To Do client.

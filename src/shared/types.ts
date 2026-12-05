@@ -123,6 +123,12 @@ export interface Settings {
   clientId: string;
   /** Lists that agents (MCP) and the Copilot may change. */
   agentWritableLists: string[];
+  /** "off" | "anthropic" | "openai" | "ollama". Off by default: nothing is sent to any AI. */
+  copilotProvider: string;
+  /** Empty: the provider's default model. */
+  copilotModel: string;
+  /** Empty: the provider's official endpoint (or local Ollama). */
+  copilotBaseUrl: string;
 }
 
 export const defaultSettings: Settings = {
@@ -134,6 +140,9 @@ export const defaultSettings: Settings = {
   closeToTray: true,
   clientId: "",
   agentWritableLists: [],
+  copilotProvider: "off",
+  copilotModel: "",
+  copilotBaseUrl: "",
 };
 
 export type AuthState =
