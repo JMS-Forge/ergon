@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { isoDate } from "../shared/dates";
+import type { CopilotAction } from "../shared/copilot";
 import { defaultSettings, type AuthState, type Settings, type Snapshot, type Task } from "../shared/types";
 import { dictionaries, type Dict } from "./i18n";
 
@@ -15,6 +16,8 @@ interface UiState {
   search: string;
   showCompleted: boolean;
   settingsOpen: boolean;
+  /** Copilot action being prepared; "extract" without text asks for the text first. */
+  copilot: CopilotAction | { kind: "extract"; listId: string } | null;
   t: Dict;
   set: (patch: Partial<Omit<UiState, "set">>) => void;
 }
@@ -30,6 +33,7 @@ export const useUi = create<UiState>((set) => ({
   search: "",
   showCompleted: false,
   settingsOpen: false,
+  copilot: null,
   t: dictionaries["pt-BR"],
   set: (patch) => set(patch),
 }));

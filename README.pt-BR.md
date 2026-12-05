@@ -20,6 +20,8 @@ aberto para o **Microsoft To Do**, para Linux e Windows. [Read in English](READM
 | Listas inteligentes | Meu Dia, Importante, Planejado (atrasadas, hoje, amanhã, esta semana, depois) e Todas |
 | Captura rápida | Um atalho global abre uma caixinha em qualquer lugar: `pagar luz amanhã 9h ! #casa` define data, lembrete, estrela e lista. Português e inglês |
 | Desktop | Bandeja, iniciar com o sistema, notificação de lembrete, atalhos de teclado, temas claro e escuro, interface em português e inglês |
+| Copilot (opcional) | Claude, qualquer API compatível com OpenAI ou Ollama local: quebrar tarefa em etapas, sugerir prazo e importância, planejar o dia, criar tarefas a partir de um texto colado, resumir uma lista. Desligado por padrão; você vê o texto exato antes de enviar, e nada é gravado sem a sua confirmação |
+| Agentes (MCP) | `ergon --mcp` deixa o Claude Code e outros agentes lerem, buscarem, criarem e concluírem tarefas pelo Ergon. Gravação só nas listas que você liberar; toda gravação fica num registro de auditoria local |
 
 O "Meu Dia" fica no seu computador: o Microsoft Graph não expõe esse dado para outros apps.
 
@@ -27,12 +29,27 @@ O "Meu Dia" fica no seu computador: o Microsoft Graph não expõe esse dado para
 
 | Fase | O quê |
 |---|---|
-| 2. Copilot (opcional) | Claude, qualquer API compatível com OpenAI ou Ollama local: quebrar tarefa em etapas, planejar o dia, transformar anotações ou e-mails em tarefas. Toda mudança aparece antes de ser gravada |
-| 3. Servidor MCP | `ergon --mcp` deixa agentes como o Claude Code lerem e criarem tarefas pelo Ergon, gravando só onde você permitir |
-| 4. Integrações | Calendário, issues do GitHub/Azure DevOps, várias contas |
+| Próxima | Integrações | Calendário, issues do GitHub/Azure DevOps, várias contas |
 
 Princípios: nada vai para um provedor de IA sem você ligar; sem telemetria; seus dados vão só para a
 Microsoft (sua conta do To Do) e para os provedores que você escolher.
+
+## Copilot e agentes
+
+**Copilot:** Configurações › Copilot. Escolha o provedor, cole a chave da API (fica no chaveiro do
+sistema, uma por provedor) e os botões aparecem no detalhe da tarefa, no Meu Dia e no topo de cada
+lista. Com Claude, o modelo padrão é `claude-opus-5-5`; Ollama não precisa de chave.
+
+**Claude Code (MCP):**
+
+```bash
+claude mcp add ergon -- ergon --mcp
+```
+
+O Ergon precisa ter feito login uma vez; se não estiver aberto, a ponte o inicia em segundo plano.
+Ferramentas: `list_lists`, `list_tasks`, `search_tasks`, `get_task`, `create_task`, `update_task`,
+`complete_task`, `add_step`. Para gravar, marque a lista em Configurações › Agentes; o botão
+"Abrir registro de auditoria" mostra o que cada agente fez (sem o conteúdo das tarefas).
 
 ## Instalar
 

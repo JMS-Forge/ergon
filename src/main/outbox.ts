@@ -29,6 +29,15 @@ const enc = encodeURIComponent;
 
 export class Outbox {
   private draining: Promise<DrainResult> | null = null;
+  /** Temporary id -> server id, for callers (agents) still holding a temporary id. */
+  private readonly aliases = new Map<string, string>();
+
+  /** The current id of an object, following temporary ids the server has since replaced. */
+  resolve(id: string): string {
+    let cur = id;
+    for (let i = 0; i < 5 && this.aliases.has(cur); i++) cur = this.aliases.get(cur)!;
+    return cur;
+  }
   lastError: string | null = null;
 
   constructor(
@@ -277,6 +286,7 @@ export class Outbox {
 
   /** After a create, later ops that referred to the temporary id now use the server id. */
   private remap(from: string, to: string): void {
+    this.aliases.set(from, to);
     for (const op of this.ops()) {
       const o = op as Record<string, unknown>;
       for (const k of ["listId", "taskId", "stepId"]) if (o[k] === from) o[k] = to;

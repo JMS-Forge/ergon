@@ -6,8 +6,19 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { AUTH_BASE, isClientId, runtimeConfig } from "../shared/config";
 import { defaultSettings, type NewTask, type Settings, type TaskPatch } from "../shared/types";
+import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
+import { spawn } from "node:child_process";
+import type { Server } from "node:net";
+import { isoDate } from "../shared/dates";
+import { runBridge, startAgentServer } from "./agent-socket";
+import { AuditLog } from "./audit";
 import type { SecretStore } from "./auth";
 import { Engine } from "./engine";
+import { createMcpServer } from "./mcp";
+import * as z from "zod";
+import { COPILOT_DEFAULTS, type CopilotAction, type CopilotStatus, type ProposedChange } from "../shared/copilot";
+import { toGraphDate } from "../shared/dates";
+import { checkEndpoint, preview as copilotPreview, runCopilot, type CopilotConfig, type CopilotData } from "./copilot";
 
 // Development and test overrides (fake Graph, separate data folder) only in unpackaged runs: an
 // installed Ergon ignores them, so nothing in the environment can point it at another endpoint.
@@ -17,7 +28,21 @@ const DEV_ENV = app.isPackaged
 if (!app.isPackaged && process.env.ERGON_USER_DATA) app.setPath("userData", process.env.ERGON_USER_DATA);
 const TEST_MODE = runtimeConfig(DEV_ENV).authBase !== AUTH_BASE;
 
-if (!app.requestSingleInstanceLock()) app.exit(0);
+/** `ergon --mcp`: a stdio bridge for agents (Claude Code) to the running app; no window, no lock. */
+const MCP_MODE = process.argv.includes("--mcp");
+if (MCP_MODE) {
+  const launch = () => {
+    const args = app.isPackaged ? ["--hidden"] : [app.getAppPath(), "--hidden"];
+    spawn(process.env.APPIMAGE || process.execPath, args, { detached: true, stdio: "ignore", env: { ...process.env } }).unref();
+  };
+  runBridge(app.getPath("userData"), launch, (m) => process.stderr.write(`ergon: ${m}\n`)).then(
+    () => app.exit(0),
+    (err: Error) => {
+      process.stderr.write(`ergon: ${err.message}\n`);
+      app.exit(1);
+    },
+  );
+} else if (!app.requestSingleInstanceLock()) app.exit(0);
 
 const root = join(__dirname, "..", "..");
 const rendererIndex = join(root, "out", "renderer", "index.html");
@@ -31,6 +56,16 @@ let quickWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let quitting = false;
 let settings: Settings = { ...defaultSettings };
+let audit = new AuditLog(null);
+let agentServer: Server | null = null;
+/** One key per provider, so switching provider never sends a key to another service. */
+const copilotKeys: Partial<Record<string, Promise<SecretStore>>> = {};
+const copilotKey = (): Promise<SecretStore | null> => {
+  const p = settings.copilotProvider;
+  if (p !== "anthropic" && p !== "openai" && p !== "ollama") return Promise.resolve(null);
+  copilotKeys[p] ??= keychainSecrets(`copilot-${p}.bin`);
+  return copilotKeys[p]!;
+};
 
 // ---------- settings
 
@@ -51,8 +86,8 @@ function saveSettings(): void {
 
 // ---------- secrets (OS keychain through safeStorage)
 
-async function keychainSecrets(): Promise<SecretStore> {
-  const file = join(app.getPath("userData"), "auth.bin");
+async function keychainSecrets(name = "auth.bin"): Promise<SecretStore> {
+  const file = join(app.getPath("userData"), name);
   // On Linux "basic_text" means no keyring is running: Chromium would "encrypt" with a fixed key.
   const usable =
     (await safeStorage.isAsyncEncryptionAvailable()) && (process.platform !== "linux" || safeStorage.getSelectedStorageBackend() !== "basic_text");
@@ -344,6 +379,36 @@ function registerIpc(): void {
   );
   handle("steps:remove", (l, t, s) => mutate(() => engine.outbox.removeStep(str(l, "listId", 512), str(t, "taskId", 512), str(s, "stepId", 512))));
 
+  handle("copilot:status", () => copilotStatus());
+  handle("copilot:setKey", async (k) => {
+    const key = str(k, "key", 512).trim();
+    const store = await copilotKey();
+    if (!store) throw new Error("choose a provider first");
+    if (key) await store.save(key);
+    else await store.clear();
+    return copilotStatus();
+  });
+  handle("copilot:preview", async (a) => copilotPreview(copilotAction(a), copilotData(), await copilotConfig()));
+  handle("copilot:run", async (a) => {
+    const action = copilotAction(a);
+    const cfg = await copilotConfig();
+    try {
+      const { proposal, chars } = await runCopilot(action, copilotData(), cfg);
+      audit.write({ source: "copilot", action: action.kind, provider: cfg.provider, model: cfg.model, chars, result: "ok" });
+      return proposal;
+    } catch (err) {
+      audit.write({ source: "copilot", action: action.kind, provider: cfg.provider, model: cfg.model, result: "error", detail: String((err as Error).message).slice(0, 120) });
+      throw err;
+    }
+  });
+  handle("copilot:apply", (c) => {
+    const changes = z.array(CHANGE).max(50).parse(c) as ProposedChange[];
+    const n = applyChanges(changes);
+    audit.write({ source: "copilot", action: "apply", result: "ok", detail: `${n} change(s)` });
+    engine.changed();
+    return n;
+  });
+
   handle("settings:get", () => settings);
   handle("settings:set", async (p) => {
     const patch = obj<Partial<Settings>>(p, "settings");
@@ -353,7 +418,26 @@ function registerIpc(): void {
       patch.clientId = id;
       if (!DEV_ENV.ERGON_CLIENT_ID) await engine.setClientId(id || runtimeConfig({}).clientId);
     }
-    const allowed = Object.keys(defaultSettings) as (keyof Settings)[];
+    if ("agentWritableLists" in patch) {
+      const v = patch.agentWritableLists;
+      if (!Array.isArray(v) || v.length > 1000 || !v.every((x) => typeof x === "string" && x.length <= 512)) throw new Error("invalid list ids");
+      settings.agentWritableLists = [...new Set(v)];
+    }
+    if (typeof patch.copilotProvider === "string" && !["off", "anthropic", "openai", "ollama"].includes(patch.copilotProvider)) throw new Error("invalid provider");
+    if (typeof patch.copilotModel === "string" && !/^[\w.:/@-]{0,128}$/.test(patch.copilotModel.trim())) throw new Error("invalid model");
+    if (typeof patch.copilotBaseUrl === "string") {
+      patch.copilotBaseUrl = patch.copilotBaseUrl.trim();
+      if (patch.copilotBaseUrl) checkEndpoint(patch.copilotBaseUrl);
+    }
+    // A new provider starts from its own defaults; a key is bound to the endpoint it was saved for,
+    // so pointing the provider somewhere else drops the key and asks for it again.
+    if (typeof patch.copilotProvider === "string" && patch.copilotProvider !== settings.copilotProvider) {
+      patch.copilotModel = "";
+      patch.copilotBaseUrl = "";
+    } else if (typeof patch.copilotBaseUrl === "string" && patch.copilotBaseUrl !== settings.copilotBaseUrl) {
+      await (await copilotKey())?.clear();
+    }
+    const allowed = (Object.keys(defaultSettings) as (keyof Settings)[]).filter((k) => !Array.isArray(defaultSettings[k]));
     for (const k of allowed) if (k in patch && typeof patch[k] === typeof defaultSettings[k]) (settings as unknown as Record<string, unknown>)[k] = patch[k];
     saveSettings();
     registerShortcuts();
@@ -369,6 +453,11 @@ function registerIpc(): void {
     return shell.openExternal(url);
   });
   handle("app:hideQuickCapture", () => quickWindow?.hide());
+  handle("app:openAuditLog", async () => {
+    if (!audit.file) return;
+    if (!existsSync(audit.file)) writeFileSync(audit.file, "", { mode: 0o600 });
+    await shell.openPath(audit.file);
+  });
 }
 
 // ---------- lifecycle
@@ -381,9 +470,108 @@ app.on("before-quit", () => {
 app.on("window-all-closed", () => {
   if (!tray) app.quit();
 });
-app.on("will-quit", () => globalShortcut.unregisterAll());
+app.on("will-quit", () => {
+  globalShortcut.unregisterAll();
+  agentServer?.close();
+});
+
+// ---------- Copilot
+
+async function copilotStatus(): Promise<CopilotStatus> {
+  const store = await copilotKey();
+  return { provider: settings.copilotProvider as CopilotStatus["provider"], hasKey: !!(await store?.load()), keychain: store?.protected ?? true };
+}
+
+async function copilotConfig(): Promise<CopilotConfig> {
+  const provider = settings.copilotProvider;
+  if (provider !== "anthropic" && provider !== "openai" && provider !== "ollama") throw new Error("the Copilot is off");
+  const apiKey = (await (await copilotKey())?.load()) ?? null;
+  if (provider !== "ollama" && !apiKey) throw new Error("no API key: add it in Settings > Copilot");
+  return {
+    provider,
+    model: settings.copilotModel.trim() || COPILOT_DEFAULTS[provider].model,
+    baseUrl: settings.copilotBaseUrl || COPILOT_DEFAULTS[provider].baseUrl,
+    apiKey,
+    lang: settings.lang,
+  };
+}
+
+function copilotData(): CopilotData {
+  const d = engine.store.data;
+  return { tasks: d.tasks, lists: d.lists, today: isoDate(new Date()) };
+}
+
+const ID = z.string().min(1).max(512);
+const ACTION = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("breakdown"), taskId: ID }),
+  z.object({ kind: z.literal("triage"), taskId: ID }),
+  z.object({ kind: z.literal("planDay") }),
+  z.object({ kind: z.literal("extract"), listId: ID, text: z.string().min(1).max(20_000) }),
+  z.object({ kind: z.literal("summarize"), listId: ID }),
+]);
+const DAY = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const CHANGE = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("createTask"), listId: ID, title: z.string().min(1).max(255), due: DAY.nullable(), important: z.boolean(), note: z.string().max(4000).nullable() }),
+  z.object({ type: z.literal("addStep"), taskId: ID, text: z.string().min(1).max(255) }),
+  z.object({ type: z.literal("myDay"), taskId: ID, reason: z.string().max(400) }),
+  z.object({ type: z.literal("setDue"), taskId: ID, due: DAY.nullable() }),
+  z.object({ type: z.literal("setImportant"), taskId: ID, important: z.boolean() }),
+]);
+
+const copilotAction = (a: unknown) => ACTION.parse(a) as CopilotAction;
+
+/** Applies the changes the user kept; unknown lists or tasks are skipped. Returns how many were applied. */
+function applyChanges(changes: ProposedChange[]): number {
+  const d = engine.store.data;
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  let n = 0;
+  for (const c of changes) {
+    if (c.type === "createTask") {
+      if (!d.lists[c.listId]) continue;
+      engine.outbox.createTask(c.listId, {
+        title: c.title,
+        importance: c.important ? "high" : "normal",
+        dueDateTime: c.due ? toGraphDate(c.due, "00:00", zone) : null,
+        body: c.note ? { content: c.note, contentType: "text" } : undefined,
+      });
+      n++;
+      continue;
+    }
+    const t = d.tasks[engine.outbox.resolve(c.taskId)];
+    if (!t) continue;
+    if (c.type === "addStep") engine.outbox.addStep(t.xListId, t.id, c.text);
+    else if (c.type === "myDay") engine.store.setMyDay(t.id, isoDate(new Date()));
+    else if (c.type === "setDue") engine.outbox.updateTask(t.xListId, t.id, { dueDateTime: c.due ? toGraphDate(c.due, "00:00", zone) : null });
+    else engine.outbox.updateTask(t.xListId, t.id, { importance: c.important ? "high" : "normal" });
+    n++;
+  }
+  engine.store.changed();
+  return n;
+}
+
+/** Serves MCP to `ergon --mcp` bridges: one MCP session per connection. */
+async function startAgents(): Promise<void> {
+  try {
+    agentServer = await startAgentServer(app.getPath("userData"), async (socket) => {
+      const server = createMcpServer({
+        engine,
+        audit,
+        writableLists: () => settings.agentWritableLists,
+        version: app.getVersion(),
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+        today: () => isoDate(new Date()),
+        flush: () => Promise.race([engine.syncNow().catch(() => {}), new Promise<void>((r) => setTimeout(r, 8000))]),
+      });
+      socket.on("close", () => void server.close().catch(() => {}));
+      await server.connect(new StdioServerTransport(socket, socket));
+    });
+  } catch (err) {
+    console.error("agent channel unavailable:", (err as Error).message);
+  }
+}
 
 void app.whenReady().then(async () => {
+  if (MCP_MODE) return;
   app.setAppUserModelId("io.github.jms_forge.ergon");
   settings = loadSettings();
   Menu.setApplicationMenu(
@@ -405,8 +593,10 @@ void app.whenReady().then(async () => {
   session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === "notifications");
   session.defaultSession.setDevicePermissionHandler(() => false);
 
+  audit = new AuditLog(join(app.getPath("userData"), "audit.log"));
   engine = await createEngine();
   registerIpc();
+  await startAgents();
   mainWindow = createMainWindow();
   if (!TEST_MODE) setupTray();
   registerShortcuts();

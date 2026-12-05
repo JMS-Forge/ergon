@@ -166,3 +166,138 @@ test("without a built-in client ID, the user types one and signs in", async () =
   await signIn();
   await expect(page.getByTestId("view-title")).toHaveText("Tarefas");
 });
+
+/** Minimal MCP client over `ergon --mcp` (newline-delimited JSON-RPC on stdio). */
+async function mcpClient() {
+  const { spawn } = await import("node:child_process");
+  const electronPath = (await import("electron")).default as unknown as string;
+  const env: Record<string, string> = { ...(process.env as Record<string, string>), ERGON_AUTH_BASE: fake.authBase, ERGON_GRAPH_BASE: fake.graphBase, ERGON_USER_DATA: userData };
+  const proc = spawn(electronPath, [".", "--mcp", "--no-sandbox", ...(process.env.ERGON_E2E_HEADLESS ? ["--ozone-platform=headless"] : [])], { env });
+  let buf = "";
+  const waiting = new Map<number, (v: any) => void>();
+  proc.stdout.on("data", (c: Buffer) => {
+    buf += c.toString();
+    let nl;
+    while ((nl = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, nl);
+      buf = buf.slice(nl + 1);
+      const msg = JSON.parse(line);
+      waiting.get(msg.id)?.(msg);
+    }
+  });
+  let next = 1;
+  const request = (method: string, params: unknown = {}) =>
+    new Promise<any>((resolve) => {
+      const id = next++;
+      waiting.set(id, resolve);
+      proc.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`);
+    });
+  const init = await request("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "e2e", version: "1" } });
+  proc.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`);
+  const call = async (name: string, args: unknown = {}) => {
+    const r = await request("tools/call", { name, arguments: args });
+    const text = r.result.content[0].text as string;
+    return { isError: !!r.result.isError, text, json: r.result.isError ? null : JSON.parse(text) };
+  };
+  return { init, request, call, close: () => proc.kill() };
+}
+
+test("agents read through ergon --mcp and write only to allowed lists", async () => {
+  const tasksList = [...fake.state.lists.keys()][0]!;
+  fake.addTask(tasksList, "Revisar contrato");
+  await signIn();
+  await expect(row("Revisar contrato")).toBeVisible();
+
+  const mcp = await mcpClient();
+  try {
+    expect(mcp.init.result.serverInfo.name).toBe("ergon");
+    const tools = await mcp.request("tools/list");
+    expect(tools.result.tools.map((t: { name: string }) => t.name)).toEqual(
+      expect.arrayContaining(["list_lists", "list_tasks", "search_tasks", "get_task", "create_task", "update_task", "complete_task", "add_step"]),
+    );
+    const lists = await mcp.call("list_lists");
+    expect(lists.json[0]).toMatchObject({ name: "Tarefas", agentsCanChange: false });
+    const found = await mcp.call("search_tasks", { query: "contrato" });
+    expect(found.json.tasks[0].title).toBe("Revisar contrato");
+
+    const denied = await mcp.call("create_task", { title: "Ligar para o banco" });
+    expect(denied.isError).toBe(true);
+    expect(denied.text).toContain("Settings > Agents");
+
+    await page.getByTestId("open-settings").click();
+    await page.getByTestId("agent-write-Tarefas").check();
+    await page.screenshot({ path: "test-results/settings-agents.png" });
+    await page.keyboard.press("Escape");
+    const created = await mcp.call("create_task", { title: "Ligar para o banco", due_date: "2030-01-15", important: true, steps: ["Achar o contrato"] });
+    expect(created.isError).toBe(false);
+    await expect(row("Ligar para o banco")).toBeVisible();
+    await expect.poll(() => [...fake.state.tasks.values()].some((t) => t.title === "Ligar para o banco")).toBe(true);
+    const done = await mcp.call("complete_task", { task_id: created.json.task.id });
+    expect(done.json.completed).toBe(true);
+  } finally {
+    mcp.close();
+  }
+  const { readFileSync } = await import("node:fs");
+  const log = readFileSync(join(userData, "audit.log"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  expect(log.map((e: { action: string; result: string }) => `${e.action}:${e.result}`)).toEqual(["create_task:denied", "create_task:ok", "complete_task:ok"]);
+  expect(JSON.stringify(log)).not.toContain("Ligar para o banco");
+});
+
+test("copilot is off by default; on, it shows what it sends and applies only what the user keeps", async () => {
+  const { startFakeAi } = await import("./fake-ai");
+  const ai = await startFakeAi();
+  try {
+    const listId = [...fake.state.lists.keys()][0]!;
+    fake.addTask(listId, "Declarar imposto");
+    await signIn();
+    await row("Declarar imposto").click();
+    await expect(page.getByTestId("detail")).toBeVisible();
+    await expect(page.getByTestId("cp-breakdown")).toHaveCount(0);
+
+    await page.getByTestId("open-settings").click();
+    await page.getByTestId("copilot-provider").selectOption("anthropic");
+    await page.getByTestId("copilot-url").fill(ai.url);
+    await page.getByTestId("copilot-url").blur();
+    await page.getByTestId("copilot-key").fill("sk-test");
+    await page.getByTestId("copilot-save-key").click();
+    await expect(page.getByTestId("copilot-settings")).not.toContainText("Nenhuma chave salva");
+    await page.screenshot({ path: "test-results/settings-copilot.png" });
+    // Pointing the provider at another endpoint drops the key, which was saved for the old one.
+    await page.getByTestId("copilot-url").fill(`${ai.url}/other`);
+    await page.getByTestId("copilot-url").blur();
+    await expect.poll(() => page.evaluate(async () => (await window.ergon.copilot.status()).hasKey)).toBe(false);
+    await page.getByTestId("copilot-url").fill(ai.url);
+    await page.getByTestId("copilot-url").blur();
+    await page.getByTestId("copilot-key").fill("sk-test");
+    await page.getByTestId("copilot-save-key").click();
+    await expect.poll(() => page.evaluate(async () => (await window.ergon.copilot.status()).hasKey)).toBe(true);
+    await page.keyboard.press("Escape");
+    expect(ai.requests).toHaveLength(0);
+
+    ai.answer = { steps: ["Juntar recibos", "Baixar o programa", "Enviar a declaração"], comment: "Três passos, começando pelos recibos." };
+    await page.getByTestId("cp-breakdown").click();
+    await page.getByTestId("copilot-preview").click();
+    await expect(page.getByTestId("copilot-preview-text")).toContainText("Task: Declarar imposto");
+    expect(ai.requests).toHaveLength(0);
+    await page.getByTestId("copilot-run").click();
+    await expect(page.getByTestId("copilot-answer")).toContainText("Três passos");
+    await page.getByTestId("copilot").locator("input[type=checkbox]").nth(1).uncheck();
+    await page.screenshot({ path: "test-results/copilot-proposal.png" });
+    await page.getByTestId("copilot-apply").click();
+    await expect(page.getByTestId("copilot")).toHaveCount(0);
+    const steps = page.getByTestId("detail").locator(".step:not(.add) input");
+    await expect(steps).toHaveCount(2);
+    await expect(steps.nth(0)).toHaveValue("Juntar recibos");
+    await expect(steps.nth(1)).toHaveValue("Enviar a declaração");
+    const created = [...fake.state.tasks.values()].find((t) => t.title === "Declarar imposto")!;
+    await expect.poll(() => (fake.state.steps.get(created.id as string) ?? []).length).toBe(2);
+    expect(ai.requests).toHaveLength(1);
+  } finally {
+    await ai.close();
+  }
+  const { readFileSync } = await import("node:fs");
+  const log = readFileSync(join(userData, "audit.log"), "utf8");
+  expect(log).toContain('"source":"copilot"');
+  expect(log).not.toContain("Declarar imposto");
+  expect(readFileSync(join(userData, "settings.json"), "utf8")).not.toContain("sk-test");
+});
